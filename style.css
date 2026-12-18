@@ -784,8 +784,7 @@ output {
   order: -1;
 }
 #profile button {
-  position: sticky;
-  bottom: 0;
+  position: static;
 }
 #options button b {
   display: -webkit-box;

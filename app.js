@@ -758,6 +758,11 @@ async function nearbyImages(p, id) {
       link.target = "_blank";
       link.rel = "noreferrer";
       img.alt = page.title.slice(5);
+      img.onload = () => {
+        if (id !== inspection) return;
+        const count = $("gallery").querySelectorAll("a img").length;
+        $("title").textContent = picked.name + " · " + (count + 2) + " views";
+      };
       img.src = info.thumburl;
       img.onerror = () => link.remove();
       link.append(img, el("span", "Nearby · Commons ↗"));

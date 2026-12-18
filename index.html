@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Field Scout • Outdoor filming locations</title><link rel="stylesheet" href="leaflet.css"><link rel="stylesheet" href="style.css"><script defer src="bundle.js"></script></head>
+<body><main>
+<header><h1><span>☀</span> Field Scout</h1><button id="gps">◎ &nbsp; Use my location</button></header>
+<section id="controls">
+<form><label>Starting point<input id="coords" required aria-label="Latitude, longitude" placeholder="Latitude, longitude"></label><label>Radius<select id="radius"><option value="500">500 m</option><option value="1500" selected>1.5 km</option><option value="3000">3 km</option></select></label><button>Scout</button></form>
+<div class="row"><label>Shoot date<input type="date" id="date"></label><label>Local time<input type="time" id="time"></label></div>
+<small id="zone"></small>
+</section>
+<section id="canvas"><div id="map"></div><button id="center">Scout this map center</button></section>
+<section id="light" aria-live="polite"></section>
+<section id="results"><h2 id="status" role="status"></h2><div id="list"></div>
+<footer>Distances are straight-line estimates. Check access, noise, trees and buildings on site. Terrain samples extend 3.2 km. Location stays out of the URL. Map and terrain providers receive tile requests for the area you view.</footer></section>
+</main></body></html>

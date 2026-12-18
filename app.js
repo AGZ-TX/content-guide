@@ -92,10 +92,12 @@ function offset(p, a, d) {
       rad,
   );
 }
-async function height(p) {
-  const { x, y } = project(p, 13).floor(),
+async function height(p, z = 13) {
+  const { x, y } = project(p, z).floor(),
     url =
-      "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/13/" +
+      "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/" +
+      z +
+      "/" +
       (x >> 8) +
       "/" +
       (y >> 8) +
@@ -133,6 +135,10 @@ function renderLight() {
     end = offset(p, a, +$("radius").value * 0.42);
   if (flat) {
     flat.sun.clearLayers();
+    if (aim)
+      L.polyline([p, aim.p], { color: "#48dacc", interactive: false }).addTo(
+        flat.sun,
+      );
     if (h > 0)
       L.polyline([p, end], { color: "#f6c544", interactive: false }).addTo(
         flat.sun,
@@ -154,6 +160,7 @@ function renderLight() {
     ),
     "radius",
   );
+  if (aim) add([p, aim.p], "aim");
   if (h > 0) add([p, end], "ray");
   map.getSource("scout").setData(data);
   const colors = seasonal(THEMES[theme], { date, lat: p.lat, theme });
@@ -204,20 +211,22 @@ function setup() {
       type: "geojson",
       data: { type: "FeatureCollection", features: [] },
     });
-    for (const kind of ["radius", "ray"])
+    for (const kind of ["radius", "ray", "aim"])
       map.addLayer({
         id: kind,
         type: "line",
         source: "scout",
         filter: ["==", ["get", "kind"], kind],
         paint:
-          kind === "ray"
-            ? { "line-width": 4, "line-color": "#f6c544" }
-            : {
-                "line-dasharray": [5, 5],
-                "line-width": 1.5,
-                "line-color": THEMES[theme].label,
-              },
+          kind === "aim"
+            ? { "line-width": 4, "line-color": "#48dacc" }
+            : kind === "ray"
+              ? { "line-width": 4, "line-color": "#f6c544" }
+              : {
+                  "line-dasharray": [5, 5],
+                  "line-width": 1.5,
+                  "line-color": THEMES[theme].label,
+                },
       });
     ready = true;
     renderLight();
@@ -307,6 +316,10 @@ function pin(p, el) {
 async function choose(item) {
   const id = ++selection,
     p = item.p;
+  if (item !== picked) {
+    aim = null;
+    $("preview").textContent = "Photos & angles ↗";
+  }
   picked = item;
   spacePins();
   for (const row of places) {
@@ -397,7 +410,10 @@ async function scout(p) {
   } else
     focusOn(p, {
       zoom: 15.1 + Math.log2(1500 / r),
-      duration: current === 1 ? 0 : duration,
+      duration:
+        current === 1 || L.latLng(map.getCenter()).distanceTo(p) > 10000
+          ? 0
+          : duration,
     });
   $("center").hidden = true;
   const here = document.createElement("button");
@@ -418,6 +434,7 @@ async function scout(p) {
   const bounds = p.toBounds(r * 2),
     lo = project(bounds.getNorthWest(), 14).divideBy(256).floor(),
     hi = project(bounds.getSouthEast(), 14).divideBy(256).floor();
+  const targets = (landmarks = []);
   const found = new Map(),
     jobs = [];
   let failed = 0,
@@ -443,6 +460,7 @@ async function scout(p) {
         const tile = new VectorTile(
           new PbfReader(new Uint8Array(await res.arrayBuffer())),
         );
+        collect(tile, x, y, targets);
         for (const key of ["poi", "mountain_peak", "water_name", "park"]) {
           const l = tile.layers[key];
           for (let i = 0; i < (l?.length || 0); i++) {
@@ -492,7 +510,7 @@ async function scout(p) {
     num.textContent = i + 1;
     sub.textContent =
       row.kind.replaceAll("_", " ") + " · " + Math.round(row.d) + " m";
-    btn.append(num, name, sub);
+    btn.append(aerial(row.p, 17), num, name, sub);
     $("list").append(btn);
     const el = (row.pin = document.createElement("button"));
     el.className = "pin";
@@ -505,6 +523,7 @@ async function scout(p) {
       panels(false);
       choose(row);
       focusOn(row.p);
+      inspect(row);
       $("list").scrollTo({
         left: btn.offsetLeft - 16,
         behavior: duration ? "smooth" : "instant",
@@ -648,4 +667,434 @@ tray.onpointerdown = (e) => {
     }
   };
 };
+
+let landmarks = [],
+  aim = null,
+  inspection = 0;
+const detail = $("detail");
+$("preview").onclick = () => inspect(picked);
+$("dismiss").onclick = () => detail.close();
+detail.onclose = () => inspection++;
+function el(tag, text, cls) {
+  const e = document.createElement(tag);
+  if (text) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+function aerial(p, z) {
+  const box = el("div", "", "aerial"),
+    pt = project(p, z).divideBy(256);
+  const x = Math.floor(pt.x - 0.5),
+    y = Math.floor(pt.y - 0.5);
+  for (let i = 0; i < 2; i++)
+    for (let j = 0; j < 2; j++) {
+      const img = el("img");
+      img.alt = "";
+      img.loading = "lazy";
+      img.src =
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/" +
+        z +
+        "/" +
+        (y + j) +
+        "/" +
+        (x + i);
+      img.style.left = 50 + 100 * (x + i - pt.x) + "%";
+      img.style.top = 50 + 140 * (y + j - pt.y) + "%";
+      img.onerror = () => {
+        img.remove();
+        box.classList.add("missing");
+      };
+      box.append(img);
+    }
+  box.append(el("span", "Aerial · Esri"));
+  return box;
+}
+function rowWords(name) {
+  return name
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((w) => w.length >= 5);
+}
+async function nearbyImages(p, id) {
+  const params = new URLSearchParams({
+    action: "query",
+    format: "json",
+    origin: "*",
+    generator: "geosearch",
+    ggsnamespace: 6,
+    ggscoord: p.lat.toFixed(6) + "|" + p.lng.toFixed(6),
+    ggsradius: 350,
+    ggslimit: 40,
+    prop: "imageinfo",
+    iiprop: "url",
+    iiurlwidth: 640,
+  });
+  try {
+    const data = await (
+      await fetchData("https://commons.wikimedia.org/w/api.php?" + params)
+    ).json();
+    if (id !== inspection) return;
+    for (const page of Object.values(data.query?.pages || {}).sort(
+      (a, b) => a.index - b.index,
+    )) {
+      const words = rowWords(picked.name);
+      if (
+        !words.some((w) => page.title.toLowerCase().includes(w)) &&
+        !/park|skyline|pier|beach|mountain|landscape|plaza|monument|sculpture|cathedral|promenade|downtown|mural|capitol|museum|architecture/i.test(
+          page.title,
+        )
+      )
+        continue;
+      const info = page.imageinfo?.[0];
+      if (
+        !/^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(info?.thumburl) ||
+        !info.descriptionurl?.startsWith("https://commons.wikimedia.org/") ||
+        !/[.](jpe?g|png|webp)$/i.test(page.title)
+      )
+        continue;
+      const link = el("a"),
+        img = el("img");
+      link.href = info.descriptionurl;
+      link.target = "_blank";
+      link.rel = "noreferrer";
+      img.alt = page.title.slice(5);
+      img.src = info.thumburl;
+      img.onerror = () => link.remove();
+      link.append(img, el("span", "Nearby · Commons ↗"));
+      $("gallery").append(link);
+      if ($("gallery").children.length >= 7) break;
+    }
+  } catch {}
+}
+function collect(tile, x, y, out) {
+  for (const key of [
+    "poi",
+    "building",
+    "water",
+    "mountain_peak",
+    "water_name",
+    "transportation",
+  ]) {
+    const layer = tile.layers[key];
+    for (let i = 0; i < (layer?.length || 0); i++) {
+      const f = layer.feature(i),
+        v = f.properties,
+        name = v["name:en"] || v.name,
+        kind = v.subclass || v.class || key;
+      let type,
+        top = 0,
+        label = name;
+      if (key === "building") {
+        top = Number(v.render_height) || 0;
+        if (top < 24) continue;
+        type = "Architecture";
+        label = name || Math.round(top) + " m building";
+      } else if (key === "water" || key === "water_name") {
+        type = "Water";
+        label = name || (kind === "ocean" ? "Open ocean" : "Waterfront");
+      } else if (key === "transportation") {
+        if (v.brunnel !== "bridge" || !name) continue;
+        type = "Bridge";
+      } else if (key === "mountain_peak") {
+        type = "Peak";
+      } else if (
+        /artwork|sculpture|monument|memorial|fountain|mural|statue/.test(kind)
+      )
+        type = "Art";
+      else if (
+        /museum|theatre|stadium|tower|lighthouse|castle|worship|church|university|attraction|cathedral|historic|hotel/.test(
+          kind,
+        )
+      )
+        type = "Architecture";
+      else if (/beach|pier|marina|waterfall/.test(kind)) type = "Water";
+      else if (/^(garden|wood|park|vineyard|nature_reserve)$/.test(kind))
+        type = "Greenery";
+      else continue;
+      if (!label) continue;
+      let c = f.toGeoJSON(x, y, 14).geometry.coordinates;
+      while (Array.isArray(c[0]?.[0])) c = c[0];
+      if (!Array.isArray(c[0])) c = [c];
+      if (!c.length || !Number.isFinite(c[0][0])) continue;
+      let [lon, lat] = c.reduce(
+        ([a, b], [u, w]) => [a + u / c.length, b + w / c.length],
+        [0, 0],
+      );
+      if (type === "Water" && c.length > 2) {
+        let inside = false;
+        for (let i = 0, j = c.length - 1; i < c.length; j = i++) {
+          const [x1, y1] = c[i],
+            [x2, y2] = c[j];
+          if (
+            y1 > lat !== y2 > lat &&
+            lon < ((x2 - x1) * (lat - y1)) / (y2 - y1) + x1
+          )
+            inside = !inside;
+        }
+        if (!inside) [lon, lat] = c[Math.floor(c.length / 2)];
+      }
+      out.push({ name: label, type, top, p: L.latLng(lat, lon) });
+    }
+  }
+}
+function bearing(p, q) {
+  const dl = (q.lng - p.lng) * rad,
+    x = p.lat * rad,
+    y = q.lat * rad;
+  return (
+    (360 +
+      Math.atan2(
+        Math.sin(dl) * Math.cos(y),
+        Math.cos(x) * Math.sin(y) - Math.sin(x) * Math.cos(y) * Math.cos(dl),
+      ) /
+        rad) %
+    360
+  );
+}
+const distance = (d) =>
+  d >= 1000 ? (d / 1000).toFixed(1) + " km" : Math.round(d) + " m";
+const angle = (rise, d) => Math.atan2(rise - (d * d) / 12742000, d) / rad;
+async function ridges(p) {
+  const base = await height(p);
+  if (base == null) return [];
+  const rays = await Promise.all(
+    Array.from({ length: 48 }, async (_, i) => {
+      const a = i * 7.5;
+      const pts = await Promise.all(
+        Array.from({ length: 64 }, async (_, j) => {
+          const d = 500 + 300 * j,
+            q = offset(p, a, d),
+            h = await height(q, 10);
+          return {
+            name: "Ridgeline",
+            type: "Terrain",
+            top: 0,
+            p: q,
+            d,
+            a,
+            score:
+              h == null || h - base < 90 ? -Infinity : angle(h - base - 1.6, d),
+          };
+        }),
+      );
+      return pts.sort((a, b) => b.score - a.score)[0];
+    }),
+  );
+  const result = [];
+  for (const r of rays.sort((a, b) => b.score - a.score)) {
+    if (
+      r.score < 0.5 ||
+      result.some((v) => Math.abs(((v.a - r.a + 540) % 360) - 180) < 42)
+    )
+      continue;
+    r.name =
+      [
+        "North",
+        "Northeast",
+        "East",
+        "Southeast",
+        "South",
+        "Southwest",
+        "West",
+        "Northwest",
+      ][Math.round(r.a / 45) % 8] + " ridge";
+    result.push(r);
+    if (result.length === 3) break;
+  }
+  return result;
+}
+function lighting(a) {
+  const diff = Math.abs(((solar.a - a + 540) % 360) - 180);
+  return solar.h <= 0
+    ? "Night"
+    : diff < 55
+      ? "Backlight"
+      : diff > 125
+        ? "Front light"
+        : "Side light";
+}
+async function sight(p, t) {
+  const d = t.d,
+    n = Math.max(4, Math.min(96, Math.ceil(d / 30)));
+  const h = await Promise.all(
+    Array.from({ length: n + 1 }, (_, i) =>
+      height(i === n ? t.p : i === 0 ? p : offset(p, t.a, (d * i) / n)),
+    ),
+  );
+  if (h.some((v) => v == null)) return { status: "Terrain incomplete" };
+  const eye = h[0] + 1.6,
+    target = h[n] + t.top;
+  const pitch = angle(target - eye, d);
+  const slopes = h
+    .slice(1, -1)
+    .map((z, i) => angle(z - eye, (d * (i + 1)) / n));
+  const margin = pitch - Math.max(...slopes);
+  return {
+    h,
+    eye,
+    target,
+    pitch,
+    status:
+      margin < -0.2
+        ? "Terrain may block"
+        : margin < 0.2
+          ? "Low clearance"
+          : "Above sampled terrain",
+  };
+}
+function showProfile(t) {
+  const box = $("profile"),
+    s = t.s;
+  box.replaceChildren(
+    el("strong", t.name),
+    el("p", deg(t.a) + " · " + distance(t.d) + " · " + lighting(t.a)),
+  );
+  if (s.h) {
+    const min = Math.min(...s.h) - 3,
+      max = Math.max(...s.h, s.target, s.eye) + 3,
+      y = (v) => Math.round(92 - (84 * (v - min)) / (max - min));
+    const points = s.h
+      .map((v, i) => [(i * 320) / (s.h.length - 1), y(v)].join(","))
+      .join(" ");
+    const graph = el("div");
+    graph.innerHTML =
+      '<svg viewBox="0 0 320 96" aria-label="Terrain profile"><polygon fill="#729a89" points="0,96 ' +
+      points +
+      ' 320,96"/><line stroke="#f6c544" stroke-width="2" x1="0" y1="' +
+      y(s.eye) +
+      '" x2="320" y2="' +
+      y(s.target) +
+      '"/></svg>';
+    box.append(
+      graph,
+      el(
+        "p",
+        Math.round(s.eye) +
+          " m eye → " +
+          Math.round(s.target) +
+          " m target · " +
+          s.pitch.toFixed(1) +
+          "° sightline",
+      ),
+    );
+  }
+  box.append(el("p", s.status + " · Trees and structures unchecked"));
+  const framing = {
+    Terrain:
+      "Step back and zoom in. Keep the crest above one shoulder with clear sky around the face.",
+    Peak: "Frame the summit opposite the subject. Step sideways until the peak clears the head.",
+    Water:
+      "Keep the horizon level and away from the eyes. Use the shoreline as a diagonal into the frame.",
+    Architecture:
+      "Back up to keep verticals straight. Leave room above the roof and separate the subject from the facade.",
+    Art: "Frame the artwork on the opposite third. Keep the outline and any lettering clear of the subject.",
+    Bridge:
+      "Use the span as a leading line. Frame the subject against an opening between supports.",
+    Greenery:
+      "Look for an opening between trees. Frame through the leaves and keep trunks clear of the face.",
+  };
+  box.append(
+    el(
+      "p",
+      s.status === "Terrain may block"
+        ? "Try higher ground or a different bearing before committing to this shot."
+        : framing[t.type],
+    ),
+  );
+  $("street").href =
+    "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=" +
+    picked.p.lat +
+    "," +
+    picked.p.lng +
+    "&heading=" +
+    Math.round(t.a) +
+    "&pitch=" +
+    Math.round(s.pitch || 0);
+  const button = el(
+    "button",
+    flat ? "Show sightline" : "Aim 3D map · " + deg(t.a),
+  );
+  button.onclick = () => {
+    aim = t;
+    detail.close();
+    renderLight();
+    $("preview").textContent = deg(t.a) + " · " + t.name + " ↗";
+    if (flat) map.fitBounds([picked.p, t.p]);
+    else
+      focusOn(picked.p, {
+        pitch: 60,
+        bearing: t.a,
+        zoom: Math.max(10, Math.min(17, 15 - Math.log2(t.d / 450))),
+      });
+  };
+  box.append(button);
+}
+async function inspect(row) {
+  const id = ++inspection,
+    p = row.p;
+  $("title").textContent = row.name;
+  $("gallery").replaceChildren(aerial(p, 17), aerial(p, 15));
+  $("gallery").scrollLeft = 0;
+  $("street").href =
+    "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=" +
+    ll(p).reverse().join(",");
+  $("photos").href =
+    "https://www.google.com/maps/search/?api=1&query=" +
+    encodeURIComponent(row.name + " " + p.lat + "," + p.lng);
+  $("options").textContent = "Checking sightlines…";
+  $("profile").replaceChildren();
+  detail.showModal();
+  detail.scrollTop = 0;
+  nearbyImages(p, id);
+  const candidates = landmarks
+    .map((t) => ({ ...t, d: p.distanceTo(t.p), a: bearing(p, t.p) }))
+    .filter((t) => t.d > 35 && t.d < 3500);
+  const rank = (t) =>
+    ((t.type === "Architecture" && !t.name.endsWith(" m building") ? 2 : 1) *
+      (1 + t.top / 20)) /
+    Math.sqrt(t.d);
+  candidates.sort((a, b) => rank(b) - rank(a));
+  const list = [];
+  for (const t of candidates) {
+    if (
+      list.some(
+        (x) =>
+          x.name === t.name || (x.type === t.type && x.p.distanceTo(t.p) < 30),
+      ) ||
+      list.filter((x) => x.type === t.type).length >= 2
+    )
+      continue;
+    list.push(t);
+  }
+  const mountains = await ridges(p);
+  if (id !== inspection) return;
+  const all = [...mountains, ...list];
+  if (!all.length) {
+    $("options").textContent = "No mapped backgrounds";
+    return;
+  }
+  await Promise.all(all.map(async (t) => (t.s = await sight(p, t))));
+  if (id !== inspection) return;
+  all.sort(
+    (a, b) =>
+      Number(b.s.status === "Above sampled terrain") -
+      Number(a.s.status === "Above sampled terrain"),
+  );
+  $("options").replaceChildren();
+  for (const t of all) {
+    const b = el("button");
+    b.append(
+      el("small", t.type + " · " + deg(t.a)),
+      el("b", t.name),
+      el("small", distance(t.d)),
+    );
+    b.onclick = () => {
+      for (const child of $("options").children)
+        child.setAttribute("aria-pressed", child === b);
+      showProfile(t);
+    };
+    $("options").append(b);
+  }
+  $("options").firstChild.click();
+}
 scout(initial);

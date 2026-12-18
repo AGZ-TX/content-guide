@@ -65,12 +65,15 @@
       </button>
       <section id="tray">
         <button id="handle" aria-label="Toggle locations"></button>
-        <div id="bar">
-          <select id="radius" class="glass" aria-label="Search radius">
-            <option value="500">500 m</option>
-            <option value="1500" selected>1.5 km</option>
-            <option value="3000">3 km</option></select
-          ><span id="status" role="status"></span>
+        <div id="tools">
+          <div id="bar">
+            <select id="radius" class="glass" aria-label="Search radius">
+              <option value="500">500 m</option>
+              <option value="1500" selected>1.5 km</option>
+              <option value="3000">3 km</option></select
+            ><span id="status" role="status"></span>
+          </div>
+          <button class="glass" id="preview">Photos & angles ↗</button>
         </div>
         <div id="light" class="glass">
           <div><strong id="place"></strong><span id="shade"></span></div>
@@ -100,6 +103,24 @@
             required
           /><output id="zone"></output><button id="submit">Scout</button>
         </form>
+      </dialog>
+      <dialog id="detail">
+        <div class="heading">
+          <strong id="title"></strong
+          ><button aria-label="Close preview" id="dismiss">✕</button>
+        </div>
+        <div id="gallery"></div>
+        <div id="links">
+          <a id="street" target="_blank" rel="noreferrer">Street View ↗</a
+          ><a id="photos" target="_blank" rel="noreferrer">Place photos ↗</a>
+        </div>
+        <h3>Backgrounds</h3>
+        <div id="options"></div>
+        <div id="profile"></div>
+        <div class="credits">
+          Aerial · Esri, Vantor, Earthstar Geographics and the GIS User
+          Community
+        </div>
       </dialog>
     </main>
   </body>

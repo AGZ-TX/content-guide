@@ -239,6 +239,7 @@ window.addEventListener('message',e=>{
  window.scrollTo(0,0)
 })
 select(scene,shot)
+$('places').disabled=false
 fetch('spots.json').then(r=>r.json()).then(data=>{spots=data;placeCard()})
 
 window.addEventListener('offline',placeCard)

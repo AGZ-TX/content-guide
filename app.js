@@ -89,12 +89,13 @@ function tile(p,z) {
   return {x:Math.floor(x),y:Math.floor(y)};
 }
 let map,
-  theme = "dark",
+  theme = "light",
   markers = [],
   solar,
   ready = false;
 let framing = false,
-  skyView = true;
+  skyView = false;
+try { if(localStorage.getItem("cg-map-theme")==="dark") theme="dark"; }catch{}
 const initial = latLng(spots[16]);
 const ll = (p) => [p.lng, p.lat];
 const duration = matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -209,6 +210,7 @@ function renderLight() {
   map.setPaintProperty("water", "fill-color", colors.water);
   map.setPaintProperty("hills", "hillshade-illumination-direction", a);
   map.setPaintProperty("hills", "hillshade-illumination-anchor", "map");
+  map.setPaintProperty("radius", "line-color", THEMES[theme].label);
   map.setLight({
     anchor: "map",
     position: [
@@ -261,7 +263,7 @@ function setup() {
           kind === "aim"
             ? { "line-width": 4, "line-color": "#48dacc" }
             : kind === "ray"
-              ? { "line-width": 4, "line-color": "#f6c544" }
+              ? { "line-width": 4, "line-color": "#fb8c25" }
               : {
                   "line-dasharray": [5, 5],
                   "line-width": 1.5,
@@ -428,7 +430,7 @@ async function scout(p, sceneId = null) {
     $("time").value = "16:00";
   }
     focusOn(p, {
-      zoom: 15.1 + Math.log2(1500 / r),
+      zoom: spot ? 14.7 : 15.1 + Math.log2(1500 / r),
       duration:
         current === 1 || latLng(map.getCenter()).distanceTo(p) > 10000
           ? 0
@@ -636,7 +638,7 @@ $("tilt").onclick = () => {
 };
 $("theme").onclick = () => {
   theme = theme === "dark" ? "light" : "dark";
-  document.body.classList.toggle("day", theme === "light");
+  try { localStorage.setItem("cg-map-theme",theme); } catch {}
   const style = styleFor(theme, origin.lat, solar.date);
   if (!ready) return;
   for (const layer of style.layers) {
@@ -1052,7 +1054,7 @@ function applyStyle() {
     "fill-extrusion-opacity",
     aerialOn ? 0.18 : 0.92,
   );
-  for (const key of ["road-name", "hood", "water-name", "peak"])
+  for (const key of ["road-name", "hood", "water-name", "peak", "landmarks", "parks"])
     map.setLayoutProperty(key, "visibility", aerialOn ? "none" : "visible");
   $("layers").setAttribute("aria-pressed", String(aerialOn));
 }
@@ -1481,7 +1483,7 @@ window.showMap=(id)=>{
   panels(false);
   if(spots[id] && guideId!==id) scout(latLng(spots[id]),id);
   else if(!origin) scout(initial,16);
-  else if (spots[id]) focusOn(latLng(spots[id]),{zoom:15.1});
+  else if (spots[id]) focusOn(latLng(spots[id]),{zoom:14.7});
   map.resize();
   $("guideButton").focus({preventScroll:true});
 };

@@ -92,7 +92,7 @@ export function seasonal(
 ) {
   const s = season(lat, date);
   const dark = theme === "dark";
-  const k = s.strength;
+  const k = s.strength * (dark ? 1 : .26);
   const veg = (hex, autumnHue) => {
     const forms = [
       shift(hex, { s: 0.4, l: dark ? 0.004 : 0.025 }), // winter: drained
@@ -178,37 +178,14 @@ export const THEMES = {
     fog: "#151a21",
   },
   light: {
-    bg: "#efece5",
-    green: "#dde5d0",
-    wood: "#cfdcbf",
-    grass: "#e0e7d2",
-    farm: "#ebe9dc",
-    sand: "#efe6cd",
-    ice: "#f6f8fa",
-    rock: "#e3ded4",
-    wet: "#d8e5dc",
-    snow: "#fbfcfd",
-    water: "#b3cfdc",
-    river: "#a4c6d6",
-    waterLabel: "#577f93",
-    minor: "#f8f6f1",
-    mid: "#ffffff",
-    main: "#ffffff",
-    fast: "#1c1c1c",
-    rail: "#d6d1c6",
-    bldg: "#e3ded4",
-    label: "#6f6a60",
-    street: "#9a958a",
-    halo: "#efece5",
-    peak: "#6f6a60",
-    path: "#9b8d74",
-    footway: "#ddd7cb",
-    hillShadow: "#4a3f2e",
-    hillHigh: "#ffffff",
-    hillAccent: "#5b4f3c",
-    sky: "#dfe7ee",
-    horizon: "#f1efe9",
-    fog: "#ebeae5",
+    bg: "#f1e9d9", green: "#8bd6a5", wood: "#61b89c", grass: "#b4df98",
+    farm: "#e5da9c", sand: "#f3d299", ice: "#e3f5ff", rock: "#d8ad90",
+    wet: "#80cec1", snow: "#f1f7ff", water: "#66c8ec", river: "#3aaedd",
+    waterLabel: "#145d80", minor: "#ffffff", mid: "#fffcf5", main: "#ffc361",
+    fast: "#f48c63", rail: "#90859d", bldg: "#ddd6c9", label: "#354563",
+    street: "#4a4c5c", halo: "#fffdf5", peak: "#854829", path: "#ac693d",
+    footway: "#b8aa9e", hillShadow: "#78668e", hillHigh: "#fff2c9",
+    hillAccent: "#946e5a", sky: "#78bfea", horizon: "#fff3d1", fog: "#d8eaf4",
   },
 };
 
@@ -245,6 +222,8 @@ export const landColor = (P) => [
   P.wood,
   "grass",
   P.grass,
+  "scrub",
+  mix(P.grass, P.sand, .68),
   "farmland",
   P.farm,
   "sand",
@@ -295,6 +274,16 @@ export function styleFor(t, lat, date, lite = false, shade = true) {
     layers: [
       { id: "bg", type: "background", paint: { "background-color": P.bg } },
       {
+        id:"districts",type:"fill",source:"omt","source-layer":"landuse",minzoom:10,
+        paint:{"fill-color":t==="dark" ? "#1e222b" : ["match",["get","class"],
+          ["school","college","university"],"#d4ccf4",
+          ["hospital","clinic"],"#ffc4c6",
+          ["commercial","retail"],"#ffd9ae",
+          ["industrial","railway"],"#d3d9e7",
+          ["cemetery","pitch","recreation_ground","stadium","park"],"#96dbae",
+          "residential","#ede3d7",P.bg],"fill-opacity":0.84}
+      },
+      {
         id: "land",
         type: "fill",
         source: "omt",
@@ -306,7 +295,7 @@ export function styleFor(t, lat, date, lite = false, shade = true) {
         type: "fill",
         source: "omt",
         "source-layer": "park",
-        paint: { "fill-color": P.green, "fill-opacity": 0.85 },
+        paint: { "fill-color": P.green, "fill-opacity": 0.66 },
       },
       {
         id: "hills",
@@ -322,9 +311,9 @@ export function styleFor(t, lat, date, lite = false, shade = true) {
             5,
             t === "dark" ? 0.6 : 0.5,
             12,
-            t === "dark" ? 0.5 : 0.4,
+            t === "dark" ? 0.5 : 0.59,
             16,
-            t === "dark" ? 0.6 : 0.38,
+            t === "dark" ? 0.6 : 0.56,
           ],
           "hillshade-shadow-color": T.hillShadow,
           "hillshade-highlight-color": P.hillHigh,
@@ -377,6 +366,8 @@ export function styleFor(t, lat, date, lite = false, shade = true) {
           "line-width": ["interpolate", ["linear"], ["zoom"], 12, 0.5, 16, 1.8],
         },
       },
+      road("street-edge",["minor","service","track"],t==="dark"?"#1e222b":"#d3c9bb",[12,1.1,16,6.5,18,18],12),
+      road("avenue-edge",["secondary","tertiary"],t==="dark"?"#333443":"#d5b68b",[9,1,13,3.2,16,10,18,24]),
       road(
         "road-minor",
         ["minor", "service", "track"],
@@ -454,7 +445,9 @@ export function styleFor(t, lat, date, lite = false, shade = true) {
         "source-layer": "building",
         minzoom: 13.5,
         paint: {
-          "fill-extrusion-color": T.bldg,
+          "fill-extrusion-color": t==="dark" ? T.bldg :
+            ["interpolate",["linear"],["coalesce",["get","render_height"],6],
+              0,"#ede8eb",12,"#d9d8e1",30,"#b1bee0",85,"#809dcc"],
           "fill-extrusion-height": ["coalesce", ["get", "render_height"], 6],
           "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
           "fill-extrusion-opacity": 0.92,
@@ -526,12 +519,12 @@ export function styleFor(t, lat, date, lite = false, shade = true) {
         type: "symbol",
         source: "omt",
         "source-layer": "transportation_name",
-        minzoom: 14.5,
+        minzoom: 13.5,
         layout: {
           "symbol-placement": "line",
           "text-field": NAME,
           "text-font": ["Noto Sans Regular"],
-          "text-size": 10,
+          "text-size": 11.5,
           "text-letter-spacing": 0.04,
         },
         paint: {
@@ -539,6 +532,23 @@ export function styleFor(t, lat, date, lite = false, shade = true) {
           "text-halo-color": T.halo,
           "text-halo-width": 1.2,
         },
+      },
+      {
+        id:"landmarks",type:"symbol",source:"omt","source-layer":"poi",minzoom:13,
+        filter:["all",["has","name"],["match",["get","class"],
+          ["park","garden","attraction","viewpoint","museum","monument","artwork","theatre","stadium","university","railway","library","sports_centre","cafe"],true,false]],
+        layout:{"text-field":NAME,"text-font":["Noto Sans Bold"],"text-size":12,
+          "text-padding":9,"text-max-width":9,"text-variable-anchor":["top","bottom","right","left"],
+          "symbol-sort-key":["coalesce",["get","rank"],99]},
+        paint:{"text-color":t==="dark"?"#dcc5ff":["match",["get","class"],
+          ["park","garden","viewpoint"],"#12664f","cafe","#984516","railway","#234fb3","#7146a3"],
+          "text-halo-color":T.halo,"text-halo-width":1.7}
+      },
+      {
+        id:"parks",type:"symbol",source:"omt","source-layer":"park",minzoom:12,
+        filter:["has","name"],
+        layout:{"text-field":NAME,"text-font":["Noto Sans Bold"],"text-size":13,"text-padding":12,"text-max-width":10},
+        paint:{"text-color":t==="dark"?"#87d9a4":"#12634d","text-halo-color":T.halo,"text-halo-width":1.5}
       },
       {
         id: "hood",
@@ -556,7 +566,7 @@ export function styleFor(t, lat, date, lite = false, shade = true) {
         layout: {
           "text-field": NAME,
           "text-font": ["Noto Sans Regular"],
-          "text-size": 11.5,
+          "text-size": 14,
           "text-letter-spacing": 0.06,
           "text-max-width": 7,
         },

@@ -1,12 +1,13 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preload" as="script" href="places.js?v=4"><link rel="preload" as="script" href="app.js?v=4">
 <title>Content Guide · Vlog shots</title>
 <link rel="stylesheet" href="style.css?v=4">
 </head><body>
-<header><strong><svg width="30" height="26" viewBox="0 0 30 26" fill="none" stroke="currentColor" stroke-width="2.7"><path d="M2 10V3h8m10 0h8v7m0 6v7h-8m-10 0H2v-7"/><circle cx="15" cy="13" r="4" fill="currentColor"/></svg>Content Guide</strong><button id="mapTop">Map</button><button id="check">List <span id="count"></span></button></header>
+<header><strong><svg width="30" height="26" viewBox="0 0 30 26" fill="none" stroke="currentColor" stroke-width="2.7"><path d="M2 10V3h8m10 0h8v7m0 6v7h-8m-10 0H2v-7"/><circle cx="15" cy="13" r="4" fill="currentColor"/></svg>Content Guide</strong><button id="mapTop" disabled>Map</button><button id="check">List <span id="count"></span></button></header>
 <main>
-<nav><button id="places">All places <svg width="13" height="8" viewBox="0 0 13 8"><path d="M1 1l5.5 5.5L12 1" stroke="currentColor" stroke-width="2" fill="none"/></svg></button><div id="scenes" aria-label="Situation"></div></nav>
+<nav><button id="places" disabled>All places <svg width="13" height="8" viewBox="0 0 13 8"><path d="M1 1l5.5 5.5L12 1" stroke="currentColor" stroke-width="2" fill="none"/></svg></button><div id="scenes" aria-label="Situation"></div></nav>
 <section class="desk">
 <div class="viewer">
 <div id="hero">

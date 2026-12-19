@@ -312,3 +312,6 @@ dialog{max-height:92dvh}
 #picker .top{padding-bottom:10px}
 #scenes{mask-image:linear-gradient(to right,#000 calc(100% - 14px),transparent)}
 #scenes button{min-width:44px;flex:none}
+#locationCue{font:1rem/1.3 Tight;color:var(--accent);margin-top:7px;overflow-wrap:anywhere}
+#expected{margin-bottom:2px}
+#scenic{font:13px system-ui;color:#ff927f;margin-bottom:8px}

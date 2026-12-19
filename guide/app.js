@@ -1,3 +1,4 @@
+import {hearts,scenery,readList,extraStops,mission} from '../missions.js'
 import {swipeFrames} from '../swipe.js'
 import {technique,diagram} from './composition.js'
 import {crowd} from './crowds.js'
@@ -11,20 +12,22 @@ const groups=[
  ['Indoors',[4,6,7,0,9,46]],
  ['Cities',[17,18,19,12,3,45,47]],
  ['Gyms',[20,21,22,5,23]],
- ['Terrain',[10,11,13,14,15]]
+ ['Terrain',[10,11,13,14,15]],
+ ['Portland trips',[]],['El Paso trips',[]]
 ]
 import {montages} from './montages.js'
 import {lead,reelFor,paintBeat,credit} from './places.js'
 const order=groups.flatMap(g=>g[1])
 let scene=16,shot=lead(scene),guides=true,playing=false,timer,lessonTimer
-let reel=null,beat=0,done={}
+let reel=null,beat=0,done={},match=null
 try{
  const saved=JSON.parse(localStorage.getItem('cg-last'))
  if(saved?.edition===3&&order.includes(saved.scene)&&scenes[saved.scene][saved.shot+1]){
   scene=saved.scene;shot=saved.shot
+  if(extraStops[saved.stop])match=locationMatch(saved.stop)
   if(montages[saved.reel]?.[4][saved.beat]){reel=saved.reel;beat=saved.beat}
  }
- done=JSON.parse(localStorage.getItem('vlog-list'))||{}
+ done=readList()
 }catch{}
 function button(parent,text,fn){
  const b=document.createElement('button');b.textContent=text;b.onclick=fn;$(parent).append(b);return b
@@ -35,7 +38,10 @@ function active(parent,i){
 const slot=()=>reel==null?shot%4:beat
 const base=()=>shot>=firstRef?firstRef:0
 const items=()=>reel==null?roles:montages[reel][4]
-const prefix=()=>reel==null?scene+'-':'cut-'+scene+'-'+reel+'-'
+const prefix=()=>reel==null?(match?.mission??scene)+'-':'cut-'+(match?.mission??scene)+'-'+reel+'-'
+window.addEventListener('storage',e=>{
+ if(e.key==='vlog-list'||!e.key){done=readList();update()}
+})
 const roleName={A:'Voice',B:'Action',C:'Detail',W:'Wide'}
 function update(save=false){
  const key=prefix(),list=items()
@@ -57,7 +63,7 @@ function paintThumb(node,i){
 function show(i){
  if(reel==null)shot=base()+i
  else beat=i
- if(!playing)try{localStorage.setItem('cg-last',JSON.stringify({scene,shot,reel,beat,edition:3}))}catch{}
+ if(!playing)try{localStorage.setItem('cg-last',JSON.stringify({scene,shot,reel,beat,edition:3,stop:match?.mission}))}catch{}
  let cue,tip,frame,caption
  if(reel==null){
   cue=scenes[scene][shot+1][1];tip=light[scene][shot]
@@ -75,6 +81,8 @@ function show(i){
  paintThumb($('photo'),i)
  $('photo').setAttribute('aria-label',scenes[scene][0]+' · '+cue)
  $('cue').textContent=cue
+ $('locationCue').hidden=reel!=null||!match?.mission
+ if(!$('locationCue').hidden)$('locationCue').textContent=match.name+' · '+mission({sceneId:match.mission},done).tasks[i]
  $('tip').textContent=tip
  $('technique').textContent=caption
  $('source').hidden=!frame
@@ -285,6 +293,16 @@ picker.querySelector('.top').append(filters)
 const lens=$('byTechnique')
 const techniques=new Set(order.flatMap(s=>sources[s].map((_,i)=>technique(s,i))))
 for(const t of [...techniques].sort())lens.add(new Option(t,t))
+function locationMatch(id){
+ return {...extraStops[id],mission:Number(id),sourceScene:Number(id)}
+}
+function chooseLocation(id,index){
+ const {reference}=extraStops[id]
+ select(reference,index??lead(reference))
+ match=locationMatch(id)
+ placeCard()
+ show(slot())
+}
 function tileFor(s,i,byTechnique){
  const tile=button('groups','',()=>{picker.close();select(s,i)})
  tile.innerHTML='<div class="photo"></div><span>'+scenes[s][0]+(byTechnique?' · '+roles[i%4].split(' · ')[0]:'')+'</span>'
@@ -309,29 +327,41 @@ function browse(n){
  const group=$('groups')
  group.replaceChildren()
  group.className='tiles'
- for(const s of groups[n][1]) tileFor(s,lead(s),false)
+ for(const s of groups[n][1])tileFor(s,lead(s),false)
+ for(const [key,spot] of Object.entries(extraStops)){
+  if(spot.city!==groups[n][0])continue
+  const tile=button('groups','',()=>{picker.close();chooseLocation(key)})
+  tile.innerHTML='<div class="photo"></div><span></span>'
+  tile.lastChild.textContent=spot.name
+  picture(tile.firstChild,spot.reference,lead(spot.reference))
+ }
  picker.scrollTop=0
 }
 groups.forEach(([title],i)=>button('filters',title,()=>browse(i)))
-$('places').onclick=()=>{stop();browse(groups.findIndex(g=>g[1].includes(scene)));picker.showModal()}
+$('places').onclick=()=>{stop();browse(groups.findIndex(g=>match?.city?g[0]===match.city:g[1].includes(scene)));picker.showModal()}
 picker.querySelector('button').onclick=()=>picker.close()
 
-let spots={},match=null
+let spots={},mapFailed=false
 function placeCard(){
  const p=match||spots[scene]
  $('mapTop').disabled=!navigator.onLine
- $('mapTop').textContent=navigator.onLine?'Map':'Offline'
+ $('mapTop').textContent=!navigator.onLine?'Offline':mapFailed?'Retry 3D':'Map'
  $('placeCard').hidden=!p
  if(!p)return
- $('destination').textContent=p.name
- const timeZone=p.zone||(p.city==='Portland'?'America/Los_Angeles':'America/Denver')
+ $('destination').textContent=p.area?p.name+' · '+p.area:p.name
+ const timeZone=p.zone||(p.city?.startsWith('Portland')?'America/Los_Angeles':'America/Denver')
  const now=new Date()
  const local=new Intl.DateTimeFormat('en-CA',{timeZone,year:'numeric',month:'2-digit',day:'2-digit'}).format(now)
  const weekday=new Date((day||local)+'T12:00').getDay()||7
  const h=hour?parseInt(hour,10):Number(new Intl.DateTimeFormat('en-GB',{timeZone,hour:'2-digit',hourCycle:'h23'}).format(now))
- const rating=crowd(p.sourceScene??scene,p.category,weekday,h)
+ const id=match?p.sourceScene:scene
+ const rating=crowd(id,p.category,weekday,h)
+ const value=scenery(id,p.category)
+ $('scenic').textContent=(id==null?'Est. scenery ':'Scenery ')+hearts(value)
+ $('scenic').setAttribute('role','img')
+ $('scenic').ariaLabel=(id==null?'Estimated scenery ':'Scenery ')+value+' out of 5'
  $('expected').textContent='Est. crowd '+rating.stars+' · '+(h%12||12)+(h>=12?' PM':' AM')
- $('onMap').textContent=navigator.onLine?'View map':'Copy coordinates'
+ $('onMap').textContent=!navigator.onLine?'Copy coordinates':mapFailed?'Retry 3D':'View map'
  $('pano').hidden=!navigator.onLine
  $('pano').href='https://www.google.com/maps/@?api=1&map_action=pano&viewpoint='+p.lat+','+p.lng
  $('real').hidden=!p.photo||!navigator.onLine
@@ -353,18 +383,21 @@ async function openMap(){
   return
  }
  if(parent===window){location.href='../';return}
- parent.postMessage({type:'map',id:!match&&spots[scene]?scene:null},location.origin)
+ parent.postMessage({type:'map',id:match?.sourceScene??(!match&&spots[scene]?scene:null)},location.origin)
 }
 $('mapTop').onclick=$('onMap').onclick=openMap
 window.addEventListener('message',e=>{
  if(e.source!==parent||e.origin!==location.origin||e.data?.type!=='select')return
+ mapFailed=false
  const {id,shot:index}=e.data
- if(Number.isInteger(id)&&scenes[id]){
+ if(extraStops[id])chooseLocation(id)
+ else if(Number.isInteger(id)&&scenes[id]){
   select(id,Number.isInteger(index)&&index>=0&&scenes[id][index+1]?index:lead(id))
   if(e.data.mode==='montage')chooseCut(reelFor(id))
  }
  day=e.data.day;hour=e.data.hour
- match=e.data.match||null
+ match=e.data.match||(extraStops[id]?locationMatch(id):null)
+ show(slot())
  placeCard()
  window.scrollTo(0,0)
 })
@@ -382,6 +415,7 @@ window.addEventListener('message',e=>{
   case 'installable': $('install').hidden=false;break
   case 'installed': $('install').hidden=true;break
   case 'failed':
+   mapFailed=true
    $('mapTop').textContent='Retry 3D'
    $('onMap').textContent='Retry 3D'
    $('storage').textContent='3D map unavailable'

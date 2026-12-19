@@ -8,19 +8,19 @@
     />
     <title>Content Guide</title>
     <link rel="stylesheet" href="maplibre-gl.css" />
-    <link rel="stylesheet" href="style.css?v=11" />
+    <link rel="stylesheet" href="style.css?v=12" />
     <meta name="theme-color" content="#000000">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Content Guide">
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="icon" href="icon.svg">
     <link rel="apple-touch-icon" href="icon180.png">
-    <script defer src="shell.js"></script>
+    <script defer src="shell.js?v=12"></script>
   <link rel="stylesheet" href="interactions.css">
 <script type="module" src="interactions.js"></script>
 </head>
   <body>
-    <main>
+    <main inert>
       <div id="map"></div>
       <button id="cameraCompass" hidden>
         <span id="dial" aria-hidden="true">
@@ -78,7 +78,8 @@
       <button id="center" class="glass" hidden>
         <i data-lucide="scan"></i>Scout this area
       </button>
-      <section id="tray">
+      <div id="announcement" role="status"></div>
+      <section id="tray" aria-label="Filming missions">
         <button id="handle" aria-label="Toggle locations"></button>
         <div id="tools">
           <button id="filterButton" aria-haspopup="dialog"><i data-lucide="sliders-horizontal"></i><span id="filterLabel">Places</span><i data-lucide="chevron-down"></i></button>
@@ -106,13 +107,23 @@
       </dialog>
       <dialog aria-label="Places" id="filtersPanel">
         <div class="heading"><strong>Places</strong><button id="filterClose" aria-label="Close filters">×</button></div>
+        <div id="cities" role="group" aria-label="City missions">
+          <button data-city="16">Portland</button><button data-city="1">El Paso</button>
+          <button data-city="300">Portland trips</button><button data-city="400">El Paso trips</button>
+        </div>
+        <details id="missionBrowser">
+          <summary id="missionSummary">All missions</summary>
+          <input id="missionSearch" type="search" aria-label="Search missions" placeholder="Search places or shot ideas">
+          <label id="scenicOnly"><input id="topViews" type="checkbox">Scenic spots only <span class="hearts">♥♥♥♥+</span></label>
+          <div id="missionResults"></div>
+        </details>
         <div id="categories" aria-label="Location types"></div>
         <div class="rangeRow"><label for="radius">Nearby</label>
         <select id="radius" class="glass" aria-label="Search radius">
            <option value="500">500 m</option><option value="1500" selected>1.5 km</option><option value="3000">3 km</option>
         </select></div>
         <strong id="place"></strong><div class="rangeRow"><span id="shade"></span></div>
-        <div id="forecast"></div>
+        <div id="forecast"></div><div id="scenicForecast"></div>
       </dialog>
       <section id="studio" hidden aria-label="Frame shot">
         <svg id="beam" aria-hidden="true">
@@ -189,6 +200,8 @@
         <div id="placement"></div>
         <strong id="angleCue"></strong>
         <div id="angleLight"></div>
+        <div id="localTask"></div>
+        <button id="captureRef"></button>
         <button id="seeGuide">Open shot guide<i data-lucide="chevron-right"></i></button>
       </dialog>
       <dialog aria-labelledby="photoTitle" id="detail">
@@ -216,6 +229,7 @@
         </div>
       </dialog>
     </main>
-    <iframe id="guide" title="Content Guide" src="guide/index.html?v=11"></iframe>
+    <div id="launch" role="status"><img alt="" src="icon.svg" width="64" height="64">Loading missions…</div>
+    <iframe hidden id="guide" title="Content Guide" src="guide/index.html?v=12"></iframe>
   </body>
 </html>

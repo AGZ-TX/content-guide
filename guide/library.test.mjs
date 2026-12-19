@@ -51,3 +51,32 @@ test('Offline lists cover every sheet',()=>{
     for(let i=0;i<count;i++)assert.ok(existsSync(new URL('./'+dir+'/'+i+'.webp',import.meta.url)))
   }
 })
+
+import {extraStops,mission,scenery,hearts} from '../missions.js'
+
+test('City and day trip maps have independent missions with references and scenery scores',()=>{
+  const stops={...JSON.parse(readFileSync(new URL('./spots.json',import.meta.url))),...extraStops}
+  const rows=Object.values(stops)
+  for(const city of ['Portland','El Paso'])assert.equal(rows.filter(s=>s.city===city).length,60)
+  for(const city of ['Portland trips','El Paso trips'])assert.equal(rows.filter(s=>s.city===city&&s.area).length,24)
+  assert.equal(new Set(rows.map(s=>s.name)).size,168)
+  assert.equal(new Set(rows.map(s=>s.lat+','+s.lng)).size,168)
+  const prompts=new Set()
+  for(const [id,s] of Object.entries(stops)){
+    const row={sceneId:Number(id)}
+    const {tasks,next}=mission(row,{})
+    assert.equal(tasks.length,4)
+    assert.equal(next,3)
+    tasks.forEach((task,i)=>{
+      prompts.add(task)
+      assert.ok(source(s.reference??row.sceneId,4+i),s.name)
+    })
+    assert.equal(mission(row,{[id+'-3']:true}).next,1)
+    const score=scenery(row.sceneId)
+    assert.ok(Number.isInteger(score)&&score>=1&&score<=5)
+    assert.equal(hearts(score).length,5)
+  }
+  assert.equal(prompts.size,672)
+  assert.equal(hearts(scenery(null,'Coffee')),'♥♡♡♡♡')
+  for(const [id,spot] of Object.entries(stops))if(/book/i.test(spot.name))assert.ok(scenery(id)<=2)
+})

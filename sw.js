@@ -1,5 +1,5 @@
-const CACHE='content-guide-20261218-11'
-const files=['./','index.html','shell.js','swipe.js','interactions.js','interactions.css','bundle.js','manifest.webmanifest','icon.svg','icon180.png','icon192.png','icon512.png',
+const CACHE='content-guide-20261218-12'
+const files=['./','index.html','shell.js','swipe.js','missions.js','interactions.js','interactions.css','bundle.js','manifest.webmanifest','icon.svg','icon180.png','icon192.png','icon512.png',
  'style.css','maplibre-gl.css','inter-latin-500.woff2','inter-tight-latin-700.woff2','geist-mono-latin-500.woff2',
  'guide/index.html','guide/app.js','guide/places.js','guide/composition.js','guide/frames.js','guide/montages.js','guide/crowds.js','guide/spots.json','guide/style.css',
  ...Array.from({length:45},(_,i)=>'guide/reels/'+i+'.webp'),

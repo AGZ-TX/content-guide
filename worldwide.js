@@ -44,42 +44,38 @@ export function surveyTiles(p,r){
  return jobs.sort(([a,b],[c,d])=>Math.hypot(a-x+.5,b-y+.5)-Math.hypot(c-x+.5,d-y+.5))
 }
 
-// Use the same screen-space budget in dense downtowns and on a tilted coast.
-// Interleave map cells before adding a second stop in any one cell.
+// Begin near the selection, then fill the largest remaining screen gaps.
+// Each occupied area gets a turn before adding more stops downtown.
 export function spread(rows,width,height){
- const cols=Math.max(2,Math.ceil(width/180)), rowsHigh=Math.max(2,Math.ceil(height/180))
- const limit=Math.min(24,Math.max(8,Math.round(width*height/34000)))
- const cells=new Map(),result=[],seen=new Map()
+ const limit=Math.min(48,Math.max(8,Math.round(width*height/20000)))
+ const candidates=[]
  for(const row of rows){
    const {x,y}=row
    if(!(x>=22&&x<=width-22&&y>=22&&y<=height-22))continue
-   const key=Math.floor(x/width*cols)+cols*Math.floor(y/height*rowsHigh)
-   if(!cells.has(key))cells.set(key,[])
-   cells.get(key).push(row)
+   candidates.push({row,room:Infinity,center:Math.hypot(x-width/2,y-height/2)})
  }
- const distance=r=>Math.hypot(r.x-width/2,r.y-height/2)
- const sorted=[...cells.values()]
- for(const group of sorted)group.sort((a,b)=>a.priority-b.priority||distance(a)-distance(b))
- sorted.sort((a,b)=>a[0].priority-b[0].priority||distance(a[0])-distance(b[0]))
- while(sorted.length&&result.length<limit){
-   for(let i=0;i<sorted.length && result.length<limit;){
-     const group=sorted[i]
-     // Let another type surface when a single layer dominates this zoom.
-     if(result.length>0){
-       const alt=group.findIndex(r=>!r.region&&(seen.get(r.category)||0)<2)
-       if(alt>0&&group[0].priority>0&&(seen.get(group[0].category)||0)>=2)
-         group.unshift(...group.splice(alt,1))
+ const result=[],counts=new Set()
+ const pitch=Math.sqrt(width*height/limit)
+ while(result.length<limit){
+   const last=result.at(-1)
+   let best,score=-Infinity
+   for(const c of candidates){
+     const r=c.row
+     if(last){
+       const d=Math.hypot(r.x-last.x,r.y-last.y)
+       if(d<(last.region||r.region?76:57))c.room=0
+       else c.room=Math.min(c.room,d)
      }
-     while(group.length){
-       const r=group.shift()
-       if(result.some(q=>Math.hypot(q.x-r.x,q.y-r.y)<(r.region||q.region?82:58)))continue
-       seen.set(r.category,(seen.get(r.category)||0)+1)
-       result.push(r)
-       break
-     }
-     if(!group.length)sorted.splice(i,1)
-     else i++
+     if(!c.room)continue
+     const bonus=r.priority<0?2:r.priority===0 ? .26:r.region?-.12:.08
+     const variety=r.category&&!counts.has(r.category) ? .12:0
+     const value=last ? c.room+pitch*(bonus+variety-r.priority*.012)
+                      : -r.priority*pitch-c.center
+     if(value>score){best=c;score=value}
    }
+   if(!best)break
+   result.push(best.row)
+   counts.add(best.row.category)
  }
  return result
 }

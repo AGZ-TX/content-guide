@@ -33,3 +33,5 @@ An orange outline marks the selected frame. A corner check marks each captured s
 Run `node --test guide/interaction.test.mjs` with Chromium installed for Playwright or `CHROMIUM_PATH` set to its executable. The browser test serves files from the checkout through intercepted requests. It checks mobile and desktop layouts, dialog interruption, reduced motion, checklist feedback and all 12 comparisons.
 
 Pan or zoom to refresh the visible area. A **+** opens local missions for that city or neighborhood. Numbered pins are individual shoots. The map samples visible OpenFreeMap features and the [GeoNames city index](TOWNS.md) at wide zooms. Pins are spaced to keep the map readable. Zoom in for more places. [Open Hayden Island](?area=hayden) or search for Hayden Island or Jantzen Beach.
+
+The first overview, city shortcuts and subsequent gestures all use the visible map. The map distributes pins across open space before filling dense clusters. Once a regional view settles, it checks up to five additional detailed map tiles on phones or nine on larger screens for venues in separated neighborhoods. Unmapped areas can still have gaps.

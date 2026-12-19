@@ -343,12 +343,14 @@ function foldCredits() {
   credits?.classList.remove("maplibregl-compact-show");
   credits?.removeAttribute("open");
 }
-// A gesture switches from the selected shoot/radius to the visible world.
+// City overviews and gestures both draw from the entire visible map.
 // Camera moves for a checklist, the compass or shot preview leave that mode alone.
-let browsing=false,gesture=false,pendingView=false,viewTimer,wideCities
+let browsing=false,gesture=false,pendingView=false,viewTimer,wideCities,overviewId=null,detailTimer
 function cancelView(){
   clearTimeout(viewTimer)
+  clearTimeout(detailTimer)
   gesture=pendingView=false
+  overviewId=null
 }
 function queueView(delay){
   clearTimeout(viewTimer)
@@ -358,6 +360,7 @@ function watchView(){
   // Scroll zoom can arrive without originalEvent. Mark the moves we own instead.
   map.on('movestart',e=>{
     if(framing||!origin||e.keepSelection||e.originalEvent?.type==='resize')return
+    overviewId=null
     gesture=true
     pendingView=false
     ++run
@@ -367,6 +370,11 @@ function watchView(){
     gesture=false
     pendingView=true
     queueView(150)
+  })
+  map.on('resize',()=>{
+    if(!browsing||framing||!$('guide').hidden)return
+    pendingView=true
+    queueView(120)
   })
   map.on('sourcedata',e=>{
     if(pendingView&&e.sourceId==='omt'&&e.isSourceLoaded&&!map.isMoving())queueView(60)
@@ -379,16 +387,19 @@ function featured(p){
 }
 function rowGroup(row){return spots[row.sceneId]?.category??row.category}
 async function readView(){
-  if(!pendingView||map.isMoving()||framing||!$('guide').hidden||!ready)return
+  if(!pendingView||map.isMoving()||framing||!$('guide').hidden)return
   const current=run,zoom=map.getZoom()
   const center=map.getCenter(),p=center.wrap()
-  const wide=zoom<10
-  if(wide&&!wideCities){
-    wideCities=await loadCities().catch(()=>[])
+  const wide=zoom<8 && overviewId==null
+  let cities=[]
+  if(zoom<11){
+    wideCities??=loadCities().catch(()=>[])
+    cities=await wideCities
     if(current!==run||!pendingView||map.isMoving()||framing||!$('guide').hidden)return
   }
   // Do not wait for imagery, fonts or elevation once the vector data is ready.
-  pendingView=!map.isSourceLoaded('omt')
+  const sourceReady=ready&&map.getSource('omt')
+  pendingView=!sourceReady||!map.isSourceLoaded('omt')
   const points=new Map()
   const bounds=map.getBounds()
   function add(row){
@@ -402,8 +413,11 @@ async function readView(){
     if(points.has(key))return
     points.set(key,{...row,x:pt.x,y:pt.y,d:p.distanceTo(q)})
   }
-  if(!wide)featured(p).forEach(add)
-  for(const layer of wide?['place']:['poi','mountain_peak','park','water_name','place']){
+  if(!wide)for(const row of featured(p)){
+    if(row.sceneId===overviewId)row.priority=-1
+    add(row)
+  }
+  if(sourceReady)for(const layer of wide?['place']:['poi','mountain_peak','park','water_name','place']){
     for(const f of map.querySourceFeatures('omt',{sourceLayer:layer})){
       const row=mapFeature(layer,f.properties,groupOf)
       if(!row)continue
@@ -413,7 +427,7 @@ async function readView(){
       add({...row,p:latLng(lat,lng).wrap()})
     }
   }
-  if(wide)for(const city of wideCities){
+  for(const city of cities){
     if(city.lat>=bounds.getSouth()&&city.lat<=bounds.getNorth())
       add({p:latLng(city),name:city.name,kind:'city',region:true,priority:17})
   }
@@ -428,22 +442,52 @@ async function readView(){
   partial=false
   $('center').hidden=true
   displayCategory(filter!=='Shots'&&pool.some(r=>rowGroup(r)===filter)?filter:'Mix')
+
+  // Lower zoom tiles often omit venues. Sample one detailed tile in each
+  // of a few separated towns, rather than downloading the entire metro.
+  clearTimeout(detailTimer)
+  if(wide||zoom>=14||pendingView||!navigator.onLine)return
+  const snapshot=pool
+  const areas=screenRows('Mix',pool.filter(r=>r.region))
+  const jobs=new Map()
+  for(const row of areas){
+    const {x,y}=tile(row.p,14)
+    jobs.set(x+','+y,[x,y])
+    if(jobs.size>=(innerWidth<600?5:9))break
+  }
+  if(!jobs.size)return
+  const active=()=>run===current&&pool===snapshot&&browsing&&!map.isMoving()&&
+    !framing&&$('guide').hidden&&!document.querySelector('dialog[open]')&&
+    filter==='Mix'&&!$('list').scrollLeft&&!$('list').contains(document.activeElement)
+  detailTimer=setTimeout(async()=>{
+    if(!active())return
+    const {found}=await survey(p,Infinity,current,null,[...jobs.values()])
+    if(!active()||!found.size)return
+    for(const row of found.values())add({...row,priority:row.priority-.65})
+    if(points.size===pool.length)return
+    pool=[...points.values()]
+    displayCategory('Mix')
+  },350)
 }
-function screenRows(category){
+function screenRows(category,points=pool){
   const panel=$('tray').getBoundingClientRect()
   const side=innerHeight<=500&&innerWidth>=540
   const full=document.body.classList.contains('full')
   const left=side&&!full?panel.right:0
-  const top=full?0:Math.min(100,innerHeight*.16)
-  const cityOnly=!pool.some(r=>!r.region)
+  const top=full?0:18
+  const cityOnly=!points.some(r=>!r.region)
   const bottom=full||side?innerHeight:innerHeight-(cityOnly?160:Math.min(300,innerHeight*.37))
+  const margins=!full&&!side&&panel.left>60
   const rows=[]
-  for(const row of pool){
+  for(const row of points){
     if(category!=='Mix'&&rowGroup(row)!==category)continue
-    if(row.x>innerWidth-78&&row.y<360)continue
+    if(!full&&row.x<258&&row.y<(cityOnly?78:138))continue
+    if(!full&&row.x>innerWidth-78&&row.y<322)continue
+    if(!full&&row.x>innerWidth-112&&row.y>bottom-130&&row.y<bottom+25)continue
+    if(margins&&row.y>bottom-22&&row.x>=panel.left-20&&row.x<=panel.right+20)continue
     rows.push({...row,x:row.x-left,y:row.y-top})
   }
-  return spread(rows,innerWidth-left,bottom-top)
+  return spread(rows,innerWidth-left,(margins?innerHeight:bottom)-top)
 }
 function addRegion(row){
   const button=el('button','','regionLink'),marker=el('button','+','pin regionPin')
@@ -488,6 +532,7 @@ function setup() {
                 },
       });
     ready = true;
+    if(pendingView)queueView(0)
     if (framing) applyStyle();
     renderLight();
   });
@@ -661,13 +706,19 @@ function displayCategory(category){
   const visible=browsing?screenRows(filter):[]
   const regions=visible.filter(r=>r.region)
   let rows
-  if(browsing)rows=visible.filter(r=>!r.region)
+  if(browsing)rows=visible.filter(r=>!r.region).sort((a,b)=>
+    Number(b.sceneId===overviewId)-Number(a.sceneId===overviewId)||a.d-b.d)
   else if(curated)rows=cityRows
   else if(filter==='Mix')rows=variety(pool)
   else rows=pool.filter(r=>rowGroup(r)===filter).slice(0,20)
-  if(!browsing&&!curated&&filter==='Mix'){
-    const local=pool.filter(row=>row.sceneId!=null).slice(0,6)
-    rows=[...local,...rows.filter(row=>!local.includes(row))].slice(0,14)
+  if(!browsing&&!curated&&filter==='Mix'&&pool.length){
+    const local=pool.find(row=>row.sceneId!=null)??rows[0]
+    const projected=pool.map(row=>{
+      const {x,y}=map.project(row.p)
+      return {...row,x,y,priority:row===local?-1:row.priority??2}
+    })
+    const distributed=screenRows(filter,projected)
+    rows=[...new Map([local,...distributed,...rows].map(row=>[missionId(row),row])).values()].slice(0,24)
   }
   if(!curated&&filter==='Mix'&&anchor)rows=[anchor,...rows.filter(row=>missionId(row)!==missionId(anchor))]
   if(!browsing&&!curated&&loaded&&!rows.length&&filter==='Mix')rows=[{p:origin,d:0,name:areaName||'Map pin',category:'Street',kind:'street'}]
@@ -719,15 +770,17 @@ function cityOverview(){
   map.jumpTo({bearing:0,pitch:28,padding:pad},{keepSelection:true})
   map.fitBounds(bounds,{duration:0,padding:inset,maxZoom:13},{keepSelection:true})
   $("center").hidden=true
+  overviewId=guideId
+  pendingView=true
+  queueView(0)
 }
 for(const button of $("cities").children)button.onclick=()=>{
   $("filtersPanel").close()
   const id=Number(button.dataset.city)
   scout(latLng(spots[id]),id,true)
 }
-async function survey(p,r,current,targets){
-  const found = new Map(),
-    jobs = surveyTiles(p,r);
+async function survey(p,r,current,targets,jobs=surveyTiles(p,r)){
+  const found = new Map();
   let failed = 0,
     template;
   try {
@@ -747,7 +800,7 @@ async function survey(p,r,current,targets){
         const tile = new VectorTile(
           new PbfReader(new Uint8Array(await res.arrayBuffer())),
         );
-        collect(tile, x, y, targets);
+        if(targets)collect(tile, x, y, targets);
         for (const key of ["poi", "mountain_peak", "water_name", "park"]) {
           const l = tile.layers[key];
           for (let i = 0; i < (l?.length || 0); i++) {
@@ -755,13 +808,13 @@ async function survey(p,r,current,targets){
             if(f.type!==1)continue
             const match=mapFeature(key,f.properties,groupOf)
             if(!match)continue
-            const {name,kind,category}=match
+            const {name}=match
             const [lng, lat] = f.toGeoJSON(x, y, 14).geometry.coordinates;
             if (!Number.isFinite(lat)) continue;
             const q = latLng(lat, lng),
               d = p.distanceTo(q);
             if (d <= r && d < (found.get(name)?.d ?? Infinity))
-              found.set(name, { p: q, name, d, kind, category });
+              found.set(name, { ...match, p: q, d });
           }
         }
       } catch {
@@ -802,14 +855,14 @@ async function scout(p, sceneId = null, overview = false, focus=null, area="") {
   if (liveTime) setNow();
   const zoom=spot ? 14.7 : 15.1 + Math.log2(1500 / r)
   const far=current===1 || map.getCenter().distanceTo(p)>10000
-  if(far) {
+  if(far&&!overview) {
     map.stop()
     map.jumpTo({center:ll(p),zoom,padding:padding(),pitch:50},{keepSelection:true})
     height(p).then(h=>{
       if(run!==current||h==null||framing||map.isMoving()||map.getCenter().distanceTo(p)>50)return
       map.jumpTo({center:ll(p),zoom,padding:padding(),pitch:50,elevation:h*1.3},{keepSelection:true})
     })
-  } else focusOn(p,{zoom,pitch:50})
+  } else if(!overview)focusOn(p,{zoom,pitch:50})
   $("center").hidden = true;
   const targets = (landmarks = []);
   if (spot) {
@@ -817,9 +870,9 @@ async function scout(p, sceneId = null, overview = false, focus=null, area="") {
       .map(([key,v],i)=>({number:i+1,p:latLng(v),name:v.name,kind:"shot",sceneId:Number(key),d:p.distanceTo(latLng(v))}))
       .sort((a,b)=>a.d-b.d);
   }
+  if(overview&&spot){cityOverview();return}
   if(!spot)pool=featured(p).filter(row=>row.d<=r).sort((a,b)=>a.d-b.d)
   displayCategory(filter)
-  if(overview)cityOverview()
   const {found,failed}=await survey(p,r,current,targets)
   if (current !== run) return;
   pool=[...pool,...[...found.values()].filter(row=>!pool.some(local=>
@@ -931,7 +984,7 @@ function renderPlaces(rows,failed,current,curated) {
     name.textContent = row.name;
     num.textContent = row.number??i + 1;
     sub.textContent =
-      row.category + " · " + Math.round(row.d) + " m";
+      row.category + " · " + (row.d<1000?Math.round(row.d)+" m":(row.d/1000).toFixed(1)+" km");
     const featuredStop = row.sceneId!=null
     const background = featuredStop && spots[row.sceneId]?.photo ? el("div","","aerial") : aerial(row.p,17);
     if(featuredStop){

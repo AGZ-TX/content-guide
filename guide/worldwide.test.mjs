@@ -46,3 +46,16 @@ test('City labels drill down, named public venues become missions',()=>{
   assert.equal(mapFeature('poi',{class:'cafe',name:'Cafe'},lookup).category,'Coffee')
   assert.equal(mapFeature('mountain_peak',{name:'Tabor'},lookup).category,'Views')
 })
+
+test('A dense featured district cannot consume the budget before distant stops',()=>{
+  const rows=[]
+  for(let x=460;x<=840;x+=60)for(let y=100;y<=460;y+=60)
+    rows.push({x,y,priority:0,category:'Design'})
+  const corners=[{x:45,y:45},{x:1240,y:45},{x:45,y:495},{x:1240,y:495}]
+  for(const point of corners)rows.push({...point,region:true,priority:15})
+  const visible=spread(rows,1300,540)
+  assert.equal(visible.filter(row=>row.region).length,4)
+  assert.ok(visible.length<rows.length)
+  for(const [i,a] of visible.entries())
+    for(const b of visible.slice(i+1))assert.ok(Math.hypot(a.x-b.x,a.y-b.y)>=57)
+})

@@ -780,7 +780,7 @@ function show(){
  $('scenes').hidden=tab===2;$('flow').hidden=tab!==2;$('compare').hidden=tab!==0;$('captions').hidden=tab!==1
  $('rail').hidden=refs;$('rail').style.display=refs?'none':'flex'
  document.querySelector('header').style.display=refs?'none':'flex'
- if(tab!==2)go(scene);else visuals()
+ go(scene);if(tab===2)visuals()
 }
 $('prev').onclick=()=>go(scene-1);$('next').onclick=()=>go(scene+1)
 document.onkeydown=e=>{if(tab===2||refs||$('viewer').open||e.target===wipe)return;if(['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();go(scene+(e.key==='ArrowRight'?1:-1))}}

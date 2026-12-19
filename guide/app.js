@@ -84,7 +84,7 @@ function show(i){
  $('photo').setAttribute('aria-label',scenes[scene][0]+' · '+cue)
  $('cue').textContent=cue
  $('locationCue').hidden=reel!=null||!match?.mission
- if(!$('locationCue').hidden)$('locationCue').textContent=(match.category?'':match.name+' · ')+mission({key:match.mission,sceneId:match.sourceScene,kind:match.kind,category:match.category},done).tasks[i]
+ if(!$('locationCue').hidden)$('locationCue').textContent=(match.category && match.sourceScene==null?'':match.name+' · ')+mission({key:match.mission,sceneId:match.sourceScene,kind:match.kind,category:match.category},done).tasks[i]
  $('tip').textContent=tip
  $('technique').textContent=caption
  $('source').hidden=!frame
@@ -345,7 +345,7 @@ picker.querySelector('button').onclick=()=>picker.close()
 
 let spots={},mapFailed=false
 function placeCard(){
- const local=match?.category
+ const local=match?.category && match.sourceScene==null
  $('localPlace').hidden=!local
  $('localPlace').textContent=local?match.name:''
  $('scenes').hidden=!!local
@@ -357,8 +357,8 @@ function placeCard(){
  $('destination').textContent=p.area?p.name+' · '+p.area:p.name
  const timeZone=p.zone||(p.city?.startsWith('Portland')?'America/Los_Angeles':'America/Denver')
  const now=new Date()
- const local=new Intl.DateTimeFormat('en-CA',{timeZone,year:'numeric',month:'2-digit',day:'2-digit'}).format(now)
- const weekday=new Date((day||local)+'T12:00').getDay()||7
+ const localDate=new Intl.DateTimeFormat('en-CA',{timeZone,year:'numeric',month:'2-digit',day:'2-digit'}).format(now)
+ const weekday=new Date((day||localDate)+'T12:00').getDay()||7
  const h=hour?parseInt(hour,10):Number(new Intl.DateTimeFormat('en-GB',{timeZone,hour:'2-digit',hourCycle:'h23'}).format(now))
  const id=match?p.sourceScene:scene
  const rating=crowd(id,p.category,weekday,h)

@@ -1474,3 +1474,6 @@ form{grid-template-columns:minmax(0,1fr)}
 #list .regionLink b{font:17px/1.2 Tight}
 #list .regionLink small{font:13px Inter;color:#ffb78d}
 #map .pin.regionPin{font:24px/1 Inter;color:var(--accent-warm)}
+
+#terrainNote {margin-bottom:8px;font-size:13px;line-height:1.35;color:#ddd;text-wrap:pretty}
+#terrainNote:empty,#options:empty {display:none}

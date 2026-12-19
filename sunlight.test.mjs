@@ -30,3 +30,33 @@ test('avoid inventing direct light after sunset or behind a ridge',()=>{
     assert.equal(planLight(s,'scenery',1).camera,null);
   }
 });
+
+import { terrainView } from './sunlight.mjs';
+
+test('a summit must clear the foreground by enough to appear in frame', () => {
+  for (const type of ['Terrain','Peak']) {
+    const view = h => terrainView(h,10000,type).clear;
+    assert.ok(view([20,40,90,130,420]));
+    assert.ok(!view([20,40,260,130,420])); // intervening crest
+    assert.ok(!view([20,40,210,130,420])); // only the tip
+    assert.ok(!view([20,20,20,20,120])); // distant low rise
+    assert.ok(!view([20,20,20,20,360,420])); // blocked near summit
+    assert.ok(!view([20,20,20,20,196])); // curvature puts it below 1 degree
+  }
+});
+
+test('ground targets, mapped buildings and missing elevations', () => {
+  assert.ok(terrainView([0,0,0,0,0],300,'Water').clear);
+  assert.ok(terrainView([80,40,20,10,0],700,'Water').clear);
+  assert.ok(!terrainView([80,80,70,20,0],700,'Water').clear);
+  assert.ok(!terrainView([0,0,8,0,0],300,'Architecture',24).clear);
+  assert.ok(terrainView([0,0,8,0,0],300,'Architecture',60).clear);
+  for (const type of ['Bridge','Greenery','Art','Water','Peak','Architecture']) {
+    for (const index of [0,2,4]) {
+      const h = [0,0,0,0,200];
+      h[index] = null;
+      assert.deepEqual(terrainView(h,500,type),{clear:false,missing:true});
+    }
+    assert.ok(!terrainView([0,0,35,0,0],400,type).clear);
+  }
+});

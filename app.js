@@ -10,7 +10,7 @@ import { createElement } from "lucide";
 
 import { VectorTile } from "@mapbox/vector-tile";
 import { PbfReader } from "pbf";
-import {compass,planLight,relativeBearing} from "./sunlight.mjs";
+import {angle,terrainView,compass,planLight,relativeBearing} from "./sunlight.mjs";
 import { getTimes,getPosition } from "suncalc";
 import tz from "tz-lookup";
 import { DateTime } from "luxon";
@@ -179,7 +179,8 @@ async function height(p, z = 13) {
   }
   const ctx = await cache.get(url);
   if (!ctx) return null;
-  const [r, g, b] = ctx.getImageData(x & 255, y & 255, 1, 1).data;
+  const [r, g, b, alpha] = ctx.getImageData(x & 255, y & 255, 1, 1).data;
+  if (!alpha || !(r || g || b)) return null;
   return r * 256 + g + b / 256 - 32768;
 }
 let liveTime=true, sceneMode="people", sunSide=1, lightPlan, minutes;
@@ -612,7 +613,7 @@ async function choose(item) {
     zone,
   });
   if (!date.isValid || date.toFormat("HH:mm") !== $("time").value) {
-    if(framing){$("when").textContent="Invalid time";$("use").disabled=true;return;}
+    if(framing){$("when").textContent="Invalid time";$("use").disabled=!!aim || $("options").childElementCount>0;return;}
     $("tip").textContent = "Invalid local time";
     $("cameraCompass").hidden=true;
     $("lightDetail").textContent="Choose another time";
@@ -644,7 +645,7 @@ async function choose(item) {
   $("directions").href =
     "https://www.google.com/maps/dir/?api=1&destination=" + p.lat + "," + p.lng;
   renderLight();
-  if (framing) {syncTime();if(aim)$("use").disabled=false;}
+  if (framing) {syncTime();if(aim?.s.clear)$("use").disabled=false;}
   $("shade").textContent = h <= 0 ? "Night" : h < 10 ? "Low sun" : "Daylight";
   const ds = [50, 100, 200, 400, 800, 1600, 3200];
   const [base, ...samples] = await Promise.all([
@@ -1464,10 +1465,10 @@ function bearing(p, q) {
   );
 }
 
-const angle = (rise, d) => Math.atan2(rise - (d * d) / 12742000, d) / rad;
+
 async function ridges(p) {
   const base = await height(p);
-  if (base == null) return [];
+  if (base == null) return null;
   const rays = await Promise.all(
     Array.from({ length: 48 }, async (_, i) => {
       const a = i * 7.5;
@@ -1494,7 +1495,7 @@ async function ridges(p) {
   const result = [];
   for (const r of rays.sort((a, b) => b.score - a.score)) {
     if (
-      r.score < 0.5 ||
+      r.score < 1 ||
       result.some((v) => Math.abs(((v.a - r.a + 540) % 360) - 180) < 42)
     )
       continue;
@@ -1525,33 +1526,11 @@ function lighting(a) {
         : "Side light";
 }
 async function sight(p, t) {
-  const d = t.d,
-    n = Math.max(4, Math.min(96, Math.ceil(d / 30)));
-  const h = await Promise.all(
-    Array.from({ length: n + 1 }, (_, i) =>
-      height(i === n ? t.p : i === 0 ? p : offset(p, t.a, (d * i) / n)),
-    ),
-  );
-  if (h.some((v) => v == null)) return { status: "Terrain incomplete" };
-  const eye = h[0] + 1.6,
-    target = h[n] + t.top;
-  const pitch = angle(target - eye, d);
-  const slopes = h
-    .slice(1, -1)
-    .map((z, i) => angle(z - eye, (d * (i + 1)) / n));
-  const margin = pitch - Math.max(...slopes);
-  return {
-    h,
-    eye,
-    target,
-    pitch,
-    status:
-      margin < -0.2
-        ? "Terrain may block"
-        : margin < 0.2
-          ? "Low clearance"
-          : "Above sampled terrain",
-  };
+  // Keep near-camera obstacles in the profile even on long mountain views.
+  const n = Math.max(4, Math.ceil(t.d / 15));
+  const heights = await Promise.all(Array.from({length:n+1}, (_,i) =>
+    height(i === 0 ? p : i === n ? t.p : offset(p,t.a,t.d*i/n))));
+  return terrainView(heights, t.d, t.type, t.top);
 }
 let previous,
   choices = [],
@@ -1782,14 +1761,14 @@ function frame() {
   const bottom = wide
     ? 40
     : innerHeight - $("dock").getBoundingClientRect().top + 34;
-  const top = $("title").getBoundingClientRect().bottom + 24;
+  const top = $("title").getBoundingClientRect().bottom + (wide ? 24 : 65);
   const pad = { top, bottom, left: 0, right: wide ? 295 : 0 };
   if (!t) {
     focusOn(p, { padding: pad, zoom: 15.5, pitch: 48 });
 
     return;
   }
-  const len = Math.max(70, (innerHeight - top - bottom) * 0.44);
+  const len = Math.max(44, (innerHeight - top - bottom) * 0.40);
   const zoom = Math.log2(
     (len * 40075017 * Math.cos(p.lat * rad)) / (512 * t.d * Math.cos(48 * rad)),
   );
@@ -1814,21 +1793,8 @@ function activate(t, scroll = true) {
   destinationDot.node.hidden = false;
   destinationDot.at(t.p);
   destinationDot.node.replaceChildren(symbol(iconFor[t.type]));
-  const obscured = t.s.status === "Terrain may block";
-  const unknown = t.s.status === "Terrain incomplete";
-  $("visibility").replaceChildren(
-    symbol(obscured ? EyeOff : iconFor[t.type]),
-    el(
-      "span",
-      obscured
-        ? "Possible obstruction"
-        : unknown
-          ? "View unknown"
-          : t.s.status === "Low clearance"
-            ? "Check sightline"
-            : label(t),
-    ),
-  );
+  $("visibility").replaceChildren(symbol(iconFor[t.type]), el("span","Terrain clear"));
+  $("terrainNote").textContent = "Check trees and buildings in Street View.";
   $("street").href =
     "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=" +
     picked.p.lat +
@@ -1869,7 +1835,7 @@ function exitShot(commit) {
     });
   $("preview").focus({ preventScroll: true });
 }
-$("use").onclick = () => exitShot(true);
+$("use").onclick = () => exitShot(aim?.s.clear === true && choices.includes(aim));
 $("back").onclick = () => exitShot(false);
 document.addEventListener("keydown", (e) => {
   if (!framing || detail.open) return;
@@ -1915,7 +1881,9 @@ async function inspect(row) {
   const id = ++inspection,
     p = row.p;
   framing = true;
+  aim = null;
   choices = [];
+  $("terrainNote").textContent = "";
   document.body.classList.add("framing");
   $("studio").hidden = false;
   $("tray").inert = true;
@@ -1999,24 +1967,22 @@ async function inspect(row) {
   }
   const mountains = await ridges(p);
   if (!framing || id !== inspection) return;
-  const all = [...mountains, ...list];
+  const targets = mountains ? [...mountains, ...list] : [];
+  await Promise.all(targets.map(async t => { t.s = await sight(p,t); }));
+  if (!framing || id !== inspection) return;
+  const all = targets.filter(t => t.s.clear);
   if (!all.length) {
-    $("visibility").textContent = "No mapped backgrounds";
+    const missing = !mountains || targets.some(t => t.s.missing);
+    $("visibility").replaceChildren(symbol(EyeOff),el("span",missing ? "No elevation" : "No clear view"));
+    $("terrainNote").textContent = missing
+      ? "Elevation data is incomplete. Check Street View or retry."
+      : targets.length ? "Try higher ground or move closer to the background."
+        : "No mapped backgrounds nearby. Try another spot.";
     $("options").replaceChildren();
     $("use").disabled = false;
     $("use").replaceChildren(symbol(ChevronLeft), "Back to map");
     return;
   }
-  await Promise.all(all.map(async (t) => (t.s = await sight(p, t))));
-  if (id !== inspection) return;
-  // Prefer an unobstructed terrain sample and a range of subjects in the first few choices.
-  const scores = {
-    "Above sampled terrain": 3,
-    "Low clearance": 2,
-    "Terrain incomplete": 1,
-    "Terrain may block": 0,
-  };
-  all.sort((a, b) => scores[b.s.status] - scores[a.s.status]);
   const seen = new Set();
   const first = all.filter((t) => !seen.has(t.type) && seen.add(t.type));
   choices = [...first, ...all.filter((t) => !first.includes(t))];

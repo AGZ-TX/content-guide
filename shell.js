@@ -39,7 +39,7 @@ function openMap(id){
  splash.hidden=false
  pane.hidden=true
  const script=document.createElement('script')
- script.src='bundle.js?v=16'
+ script.src='bundle.js?v=17'
  script.onload=()=>{
   loading=false
   if(!window.showMap)return unavailable()

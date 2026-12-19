@@ -45,3 +45,32 @@ export function planLight({a,h,blocked}, scene, side, locked) {
 export function relativeBearing(heading, rotation){
   return ((heading-rotation)%360+540)%360-180
 }
+
+
+// Apparent vertical angle in degrees, including Earth curvature.
+export const angle = (rise, d) => Math.atan2(rise - d*d/12742000, d)*180/Math.PI;
+
+// Equally spaced ground samples including both endpoints. No assumed
+// height for landmarks without mapped dimensions. Test the middle of
+// a known building so a tiny sliver of roof cannot qualify.
+export function terrainView(h, distance, type, height = 0) {
+  const n = h.length-1;
+  if (n < 4 || !Number.isFinite(distance) || distance <= 0 ||
+      !Number.isFinite(height) || height < 0 || h.some(z => !Number.isFinite(z)))
+    return {clear:false, missing:true};
+  const eye = h[0]+1.6;
+  const pitch = angle(h[n]+height/2-eye, distance);
+  const ridge = type === 'Terrain' || type === 'Peak';
+  // A low rise on an otherwise flat skyline is a weak mountain backdrop.
+  if (ridge && pitch < 1) return {clear:false};
+  for (let i=1; i<n; i++) {
+    const d = distance*i/n;
+    // Taper the allowance as the ray meets a ground-level target.
+    const slope = angle(h[i]-eye + 0.8*(1-i/n), d);
+    if (slope >= pitch) return {clear:false};
+    // Require visible relief over foreground ridges, excluding the
+    // final approach where the mountain itself fills the frame.
+    if (ridge && i/n <= 0.75 && pitch-slope < 0.6) return {clear:false};
+  }
+  return {clear:true, pitch};
+}

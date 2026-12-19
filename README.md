@@ -1,4 +1,4 @@
-# Content Guide
+# [Content Guide](https://agz-tx.github.io/content-guide/)
 
 Search for a city, enter latitude and longitude, or use your location on the 3D map. Pick a result to see nearby filming missions. City names go to Open-Meteo. Place coverage depends on the map data. If a town has no listed venues, start with the map pin and a street sequence. The shot prompts adapt to the place type. Reference images illustrate composition and may show a different city.
 

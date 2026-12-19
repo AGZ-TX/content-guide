@@ -2,7 +2,7 @@
 :root{color-scheme:dark;--accent:#ffa16d;--line:#ffffff36;--dim:#cccccc}
 body{background:#000000;color:#fafafa;font:16px -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;margin:0 auto;width:min(1192px,93%);padding-bottom:54px}
 button{font:inherit;font-weight:550;cursor:pointer;color:inherit;white-space:nowrap;background:none;border:0;border-radius:30px;padding:0 16px;min-height:42px;touch-action:manipulation}
-button:focus-visible{outline:3px solid #88c7ff;outline-offset:-3px}
+
 header,header strong,.top,.cue,.tools,.tools button,#roll button,.entry{display:flex;align-items:center;justify-content:space-between}
 header{height:82px;border-bottom:1px solid var(--line)}
 header strong{gap:11px;font-size:25px;letter-spacing:-1px}
@@ -20,7 +20,7 @@ nav button[aria-pressed=true]{background:#ffa16d;color:#000000}
 .tools button{gap:8px;color:white;background:#000000c9;font-size:14px;backdrop-filter:blur(12px)}
 .tools span{font-size:12px}
 .tools button[aria-pressed=true]{color:var(--accent)}
-#progress{position:absolute;bottom:0;background:var(--accent);height:4px}
+#progress{width:100%;transform:scaleX(0);transform-origin:left;position:absolute;bottom:0;background:var(--accent);height:4px}
 .cue{gap:10px;margin-top:15px}
 h1,h2{font-size:clamp(21px,2.2vw,30px);letter-spacing:-.04em;font-weight:600;margin:0;line-height:1.16;text-wrap:balance}
 #got,#close{padding:0;min-width:42px;justify-content:center;font-size:22px}
@@ -42,7 +42,7 @@ figure{margin:0}
 figcaption{margin-top:12px;display:flex;align-items:baseline;gap:10px;font-weight:550;font-size:18px;letter-spacing:-.02em}
 figcaption b{color:#ff9076;font-size:20px}
 figure+figure b{color:#ffa16d}
-.shake{animation:shake .62s steps(6) infinite alternate}
+.shake{animation:shake .62s steps(6) 6 alternate}
 @keyframes shake{0%{transform:translate(-2%,2%) rotate(-2deg) scale(1.12)}37%{transform:translate(2%,0) rotate(1deg) scale(1.12)}71%{transform:translate(0,-2%) rotate(-1deg) scale(1.12)}100%{transform:translate(1%,1%) rotate(2deg) scale(1.12)}}
 @media(prefers-reduced-motion:reduce){.shake{animation:none;transform:rotate(6deg) scale(1.2)}}
 dialog{background:#171717;color:inherit;border:1px solid var(--line);border-radius:20px;width:min(440px,94%);padding:20px}
@@ -89,7 +89,7 @@ nav{align-items:center;overflow:visible;gap:13px}
 #picker .top{flex-wrap:wrap;z-index:2}
 #filters{display:flex;gap:4px;width:100%;justify-content:space-between}
 #picker #filters button{font-size:14px;min-width:0;width:auto;padding:0 9px;flex:auto;background:#ffffff12}
-#picker #filters button:hover{color:var(--accent)}
+
 @media(max-width:380px){#picker #filters button{font-size:13px;padding:0 5px}}
 #filters{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
 #picker #filters button[aria-pressed=true]{background:var(--accent);color:#151512}
@@ -99,7 +99,6 @@ header strong{margin-right:auto}
 header{gap:8px}
 #mapTop,#onMap{background:var(--accent);color:#000000}
 #placeCard:not([hidden]){display:flex;align-items:center;gap:18px;margin-top:20px;padding:16px 0;border-block:1px solid var(--line)}
-#placeCard:not([hidden])+
 #placeCard h2{font-size:22px}
 #real{width:168px;flex:none;position:relative}
 #real img{display:block;width:100%;object-fit:cover;height:96px;border-radius:9px}
@@ -149,13 +148,13 @@ button,#real small{border-radius:14px}
 .byline{display:flex;align-items:baseline;gap:4px 12px;flex-wrap:wrap;margin-bottom:6px}
 #technique{margin:0}
 #source{font-size:13px;text-decoration:none;color:#ddd}
-#source:hover{text-decoration:underline}
+
 
 #got[hidden]{display:none}
 
 #roll{align-content:start}
 #roll .shot{max-width:142px}
-#photo{touch-action:pan-y}
+#photo{touch-action:pan-y pinch-zoom}
 @media(min-width:851px){#roll{grid-template-rows:repeat(4,auto)}}
 @media(max-width:850px){
  #roll button{overflow-wrap:anywhere;font-size:clamp(11px,3.3vw,15px)}
@@ -206,3 +205,110 @@ nav{margin-bottom:6px}
 .lesson[open] summary svg{transform:rotate(180deg)}
 #lessons{width:100%;max-width:360px;border:1px solid var(--line);color:var(--accent);background:#161616;border-radius:12px;font:16px Tight;padding:12px;margin-bottom:16px}
 #pair{padding-bottom:22px}
+#roll .shot::after {
+ content:'✓';position:absolute;top:4px;right:4px;width:17px;height:17px;
+ font:700 12px/17px system-ui;text-align:center;background:var(--accent);color:#111;
+ border-radius:50%;box-shadow:0 0 0 1px #0005;opacity:0;
+}
+#roll .captured .shot::after{opacity:1}
+#count,#total,#expected,#source{font-variant-numeric:tabular-nums}
+
+/* Three views of the same shoot. */
+#modes {
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;isolation:isolate;
+ padding:3px;background:#1a1a1c;border:0;border-radius:16px;margin:10px 0 14px;position:relative;
+}
+#modes button{border:0;font:600 .9375rem system-ui;letter-spacing:-.02em;border-radius:13px;color:#ccc;background:none}
+#modes button[aria-pressed=true]{color:#fff}
+#modes:before {
+ content:"";pointer-events:none;position:absolute;top:3px;bottom:3px;left:3px;
+ width:calc((100% - 6px) / 3);border-radius:13px;background:#39393b;z-index:-1;
+ box-shadow:inset 0 0 0 1px #ffffff12,0 1px 4px #0005;
+}
+#modes:has(#ideas[aria-pressed=true]):before{transform:translateX(100%)}
+#modes:has(#montage[aria-pressed=true]):before{transform:translateX(200%)}
+@media(prefers-reduced-motion:no-preference){
+ html:not([data-keyboard]) #modes.ready:before{transition:transform 200ms var(--out)}
+}
+
+/* Use a full touch target even when the glyph is small. */
+button,#hero .tools button,#byTechnique,#lessons,.ways a,#source{min-height:44px}
+#got,.top button,#picker .top button,#zoom button{min-width:44px;flex-shrink:0}
+#source{display:inline-flex;align-items:center;margin-block:-11px}
+#source[hidden]{display:none}
+.byline{min-height:22px;align-items:center}
+#got{align-self:flex-start;margin-top:22px}
+#play{min-width:100px;justify-content:center}
+#roll button{align-content:start}
+#roll small{letter-spacing:0}
+#scenes{overscroll-behavior-inline:contain}
+#scenes button{scroll-margin-inline:5px}
+#places{flex:none}
+#placeCard>div,.viewer,.cue>div{min-width:0;overflow-wrap:anywhere}
+#chooseCut,.ways button{white-space:normal;overflow-wrap:anywhere}
+.ways{flex-wrap:wrap;row-gap:0}
+#source, #technique{font-size:.875rem}
+#cue{line-height:1.19;font-size:clamp(1.2rem,2vw,1.7rem);letter-spacing:-.018em}
+#light{align-items:flex-start}
+#light svg{margin-top:2px}
+#placeCard h2{font-size:clamp(1.0625rem,2vw,1.375rem)}
+#real small{margin:0;letter-spacing:0}
+#check{white-space:nowrap}
+#shootList{padding-top:0}
+#shootList .top,#locationPhoto .top,#zoom .top {
+ position:sticky;top:0;z-index:2;padding-block:10px;background:#171717;
+}
+dialog .top button,#picker .top button{font:22px/1 system-ui;background:#303033;border-radius:50%;padding:0;width:44px}
+#shootList h3:first-child{margin-top:4px}
+#shootList .entry{font-size:1rem}
+#storage{margin-top:14px}
+dialog{max-height:92dvh}
+@media(max-width:850px){
+ #roll small{font-size:clamp(.6875rem,2.8vw,.8125rem)}
+ #roll button{font-size:.875rem}
+ #light{font-size:.9375rem;line-height:1.34}
+ #filters{grid-template-columns:repeat(4,minmax(0,1fr))}
+ #picker #filters button{font-size:.8125rem}
+ #reelGrid button{aspect-ratio:1.58}
+ #sequence small{font-size:.8125rem}
+}
+@media(max-width:370px){
+ #modes button{font-size:.8125rem}
+ #roll button{font-size:.8125rem}
+ #roll small{font-size:.625rem}
+ #picker #filters button{font-size:.75rem}
+ #reelGrid button{aspect-ratio:1.3}
+ #reelGrid span{font-size:.875rem}
+ #reelGrid small{font-size:.625rem}
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
+ #hero .tools button,#real small,.tiles span,#reelGrid span{background:#171717;backdrop-filter:none}
+}
+
+/* The frame rail has a fixed anchor while instructions grow below it. */
+@media(max-width:850px){
+ .desk{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+ .viewer{display:contents}
+ #roll{grid-row:2;margin:0}
+ .cue{grid-row:3;margin:0;min-height:0}
+ .cue>div{flex:1}
+ #hero{grid-row:1}
+ #roll .shot{margin-bottom:6px}
+ #roll.beats .shot{margin-bottom:2px}
+ #roll small{margin-top:0}
+ #roll.beats small{margin-top:4px}
+ .tiles button,#picker .tiles button,#reelGrid button{
+   display:flex;align-items:flex-end;aspect-ratio:auto;min-height:clamp(90px,24vw,175px);
+   padding:0;min-width:0;
+ }
+ .tiles span{position:relative;width:100%;overflow-wrap:anywhere}
+ #reelGrid span{padding-top:22px}
+ #reelGrid small{font-size:.75rem}
+ #modes button{white-space:normal;overflow-wrap:anywhere}
+}
+@media(max-width:370px){#filters{grid-template-columns:repeat(3,minmax(0,1fr))}}
+#picker #filters button{white-space:normal;overflow-wrap:anywhere;border-radius:12px}
+#filters{margin-top:10px}
+#picker .top{padding-bottom:10px}
+#scenes{mask-image:linear-gradient(to right,#000 calc(100% - 14px),transparent)}
+#scenes button{min-width:44px;flex:none}

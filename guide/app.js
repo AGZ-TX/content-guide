@@ -1,3 +1,4 @@
+import {swipeFrames} from '../swipe.js'
 import {technique,diagram} from './composition.js'
 import {crowd} from './crowds.js'
 let day,hour
@@ -36,12 +37,18 @@ const base=()=>shot>=firstRef?firstRef:0
 const items=()=>reel==null?roles:montages[reel][4]
 const prefix=()=>reel==null?scene+'-':'cut-'+scene+'-'+reel+'-'
 const roleName={A:'Voice',B:'Action',C:'Detail',W:'Wide'}
-function update(){
+function update(save=false){
  const key=prefix(),list=items()
- $('count').textContent=list.filter((_,i)=>done[key+i]).length+'/'+list.length
+ const count=list.filter((_,i)=>done[key+i]).length+'/'+list.length
+ if($('count').textContent!==count)$('count').textContent=count
+ Array.from($('roll').children).forEach((btn,i)=>{
+  const captured=!!done[key+i]
+  btn.classList.toggle('captured',captured)
+  btn.setAttribute('aria-description',captured?'Captured':'Still to shoot')
+ })
  $('got').setAttribute('aria-pressed',!!done[key+slot()])
  $('got').setAttribute('aria-label',done[key+slot()]?'Mark shot missing':'Mark shot captured')
- try{localStorage.setItem('vlog-list',JSON.stringify(done))}catch{}
+ if(save)try{localStorage.setItem('vlog-list',JSON.stringify(done))}catch{}
 }
 function paintThumb(node,i){
  if(reel==null)picture(node,scene,base()+i)
@@ -62,11 +69,10 @@ function show(i){
   const [,,video,lighting,list]=montages[reel]
   const [,time,role,angle,instruction]=list[i]
   cue=instruction;tip=lighting;frame=credit(video,time)
-  caption=roleName[role]+' · Angle '+angle+(playing?' · Preview':'')
+  caption=roleName[role]+' · Angle '+angle
   $('lines').replaceChildren()
  }
  paintThumb($('photo'),i)
- $('photo').setAttribute('role','button')
  $('photo').setAttribute('aria-label',scenes[scene][0]+' · '+cue)
  $('cue').textContent=cue
  $('tip').textContent=tip
@@ -80,7 +86,11 @@ function show(i){
  $('grid').setAttribute('aria-pressed',guides&&!playing)
  active('roll',i);update()
 }
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){if(playing)stop();clearInterval(lessonTimer)}
+})
 function stop(){
+ if(!playing)return
  clearTimeout(timer);playing=false;$('play').innerHTML='<span>▶</span> Play cut'
  $('progress').getAnimations().forEach(a=>a.cancel())
  show(slot())
@@ -111,7 +121,9 @@ function select(s,first=lead(s),restore=false){
  if(!restore){match=null;reel=null;beat=0}
  scene=s;shot=first;placeCard();active('scenes',order.indexOf(s));render()
  const bar=$('scenes'),current=bar.children[order.indexOf(s)]
- bar.scrollLeft+=current.getBoundingClientRect().left-bar.getBoundingClientRect().left-5
+ const start=current.offsetLeft-bar.offsetLeft
+ if(start<bar.scrollLeft || start+current.offsetWidth>bar.scrollLeft+bar.clientWidth-14)
+  bar.scrollLeft=start-5
 }
 order.forEach(s=>button('scenes',scenes[s][0],()=>select(s)))
 function mode(offset){
@@ -145,14 +157,10 @@ $('chooseCut').onclick=()=>{
  reelPicker.scrollTop=0
 }
 reelPicker.querySelector('button').onclick=()=>reelPicker.close()
-let swipeX,swipeY
-$('photo').ontouchstart=e=>{swipeX=e.touches[0].clientX;swipeY=e.touches[0].clientY}
-$('photo').ontouchend=e=>{
- const dx=e.changedTouches[0].clientX-swipeX,dy=e.changedTouches[0].clientY-swipeY
- if(Math.abs(dx)>Math.max(44,Math.abs(dy))){
-  e.preventDefault();stop();show((slot()+items().length+(dx<0?1:-1))%items().length)
- }
-}
+swipeFrames($('photo'),delta=>{
+ stop()
+ show((slot()+items().length+delta)%items().length)
+})
 $('play').onclick=()=>{
  if(playing)return stop()
  playing=true;$('play').innerHTML='<span class="stop">■</span> Stop'
@@ -160,13 +168,15 @@ $('play').onclick=()=>{
  function cut(j){
   if(j===seq.length)return stop()
   const i=seq[j],ms=reel==null?[1750,2300,1650,1250,1900][j]:({A:1550,B:950,C:650,W:1200})[items()[i][2]]
-  show(i);$('progress').animate([{width:'0%'},{width:'100%'}],ms)
+  show(i)
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+   $('progress').animate([{transform:'scaleX(0)'},{transform:'scaleX(1)'}],ms)
   timer=setTimeout(()=>cut(j+1),ms)
  }
  cut(0)
 }
 $('grid').onclick=()=>{if(playing){stop();guides=true}else guides=!guides;show(slot())}
-$('got').onclick=()=>{const k=prefix()+slot();done[k]=!done[k];update()}
+$('got').onclick=()=>{const k=prefix()+slot();done[k]=!done[k];update(true)}
 function list(){
  stop();$('list').replaceChildren()
  function group(title,entries,shots=false){
@@ -181,7 +191,7 @@ function list(){
     paintThumb(thumb.firstChild,i);label.append(thumb)
     label.append(reel==null?item+' · '+scenes[scene][base()+i+1][0]:(i+1)+'. '+roleName[item[2]]+' · Angle '+item[3]+' — '+item[4])
    }else label.append(item)
-   const input=label.querySelector('input');input.checked=!!done[k];input.onchange=()=>{done[k]=input.checked;update()}
+   const input=label.querySelector('input');input.checked=!!done[k];input.onchange=()=>{done[k]=input.checked;update(true)}
    $('list').append(label)
   })
  }
@@ -190,9 +200,9 @@ function list(){
  group('Before leaving',['Hold still before and after each action.','Capture room tone and a clean exit.'])
 }
 const dialog=$('list').closest('dialog')
-$('check').onclick=()=>{list();dialog.showModal()}
+$('check').onclick=()=>{list();dialog.showModal();dialog.scrollTop=0}
 $('close').onclick=()=>dialog.close()
-$('reset').onclick=()=>{for(const k in done)if(k.startsWith(prefix()))delete done[k];update();list()}
+$('reset').onclick=()=>{for(const k in done)if(k.startsWith(prefix()))delete done[k];update(true);list()}
 const lessons=[
  ['Framing',16,1,'Symmetry · walk toward the lens','Lead room · cross the frame',{alternative:24}],
  ['Desk',38,1,'Daniel · directly above','Adaptation · typing',{sourceShot:5}],
@@ -230,7 +240,10 @@ function compare(n){
    if(opts.filter)p.style.filter=opts.filter
   }else if(opts.cut){
    let j=1;picture(p,s,j)
-   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)lessonTimer=setInterval(()=>picture(p,s,++j%3),1800)
+   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)lessonTimer=setInterval(()=>{
+    picture(p,s,++j%3)
+    if(j>=7)clearInterval(lessonTimer)
+   },1800)
   }
  }
 }
@@ -242,6 +255,7 @@ $('comparisons').ontoggle=()=>{
 }
 const zoom=document.createElement('dialog')
 zoom.id='zoom'
+zoom.setAttribute('aria-label','Enlarged shot')
 zoom.innerHTML='<div class="top"><span></span><button aria-label="Close enlarged shot">×</button></div><div class="sample" tabindex="0" role="button" aria-label="Close enlarged shot"></div>'
 document.body.append(zoom)
 zoom.querySelector('button').onclick=()=>zoom.close()
@@ -385,3 +399,4 @@ $('real').onclick=e=>{
  d.showModal()
 }
 $('locationPhoto').querySelector('button').onclick=()=>$('locationPhoto').close()
+requestAnimationFrame(()=>requestAnimationFrame(()=>$('modes').classList.add('ready')))

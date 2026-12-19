@@ -65,13 +65,6 @@ a {
   gap: 9px;
   min-height: 44px;
 }
-button:hover,
-a:hover {
-  filter: brightness(1.24);
-}
-button:active {
-  opacity: 0.7;
-}
 svg {
   width: 20px;
   height: 20px;
@@ -161,7 +154,7 @@ nav button {
   right: 0;
   bottom: var(--bottom);
   padding-top: 25px;
-  transition: transform 0.28s;
+  transition: transform 260ms var(--sheet);
   pointer-events: none;
 }
 #tray > * {
@@ -1316,7 +1309,8 @@ body:not(.full):not(.framing) .maplibregl-ctrl-bottom-right{right:95px}
 #clock button:disabled{opacity:.5}
 @media(max-width:365px){#localTime{max-width:72px}#tip{font-size:11px}#lightTile{gap:5px;padding-inline:8px}#tools #preview{min-width:0}#tools #directions{min-width:44px}}
 .shotStage{position:relative}
-#shotPhoto{touch-action:pan-y}
+#shotPhoto{touch-action:pan-y pinch-zoom}
+html[data-keyboard] #tray{transition:none}
 #otherAngle{position:absolute;right:7px;top:6px;color:var(--ink);padding:0 8px 0 12px;gap:2px;background:var(--tile);border-radius:14px;min-height:38px;font:13px Tight}
 #otherAngle svg{width:16px}
 
@@ -1326,7 +1320,7 @@ nav .glass svg,#switch #search svg,#tools #directions svg{width:24px;height:24px
 nav .zoom{paint-order:stroke fill;-webkit-text-stroke:3px #ffffff}
 nav .zoom button+button{border:0}
 nav{gap:3px}
-nav .glass:hover,#switch #search:hover,#tools #directions:hover{background:#29292944}
+
 #clock,.placeTile,#references,#lightTile,#switch #guideButton,#tools #filterButton{backdrop-filter:blur(22px) saturate(135%);-webkit-backdrop-filter:blur(22px) saturate(135%)}
 #clock{background:#171717f5}
 .placeTile{background:#171717e8}
@@ -1342,3 +1336,32 @@ nav .glass:hover,#switch #search:hover,#tools #directions:hover{background:#2929
 #refLines{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 1px 2px #102630ad);pointer-events:none}
 #shotPhoto[aria-pressed=false] #refLines{display:none}
 #references #placement{position:static;background:none;padding:0;margin:0 0 5px;font:14px Tight;color:var(--accent-warm)}
+
+/* Inset the embedded guide once, including in landscape standalone mode. */
+#guide{
+ inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+ width:calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right));
+ height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+header{left:max(12px,env(safe-area-inset-left))}
+nav{right:max(12px,env(safe-area-inset-right))}
+#clock :is(input,button),#radius,#otherAngle,#categories button {min-height:44px}
+dialog .heading button{min-width:44px;flex:none}
+dialog .heading strong{overflow-wrap:anywhere}
+#clock input,#coords,#radius{font-size:16px;min-width:0}
+#clock :is(.dateRow,.presets,.modes){flex-wrap:wrap}
+#clock .presets button{font-size:12px}
+#shotTabs button{font-size:.875rem}
+@media(max-width:375px){
+ #clock .dateRow{display:grid;grid-template-columns:1fr}
+ #clock #date,#clock #time{width:100%}
+ #shotTabs button{font-size:.75rem}
+}
+@media(orientation:landscape){
+ #tray{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
+ #clock,.placeTile,#references,#lightTile,#switch #guideButton,#tools #filterButton,#references #otherAngle{
+  background:#171717;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:0 0 0 1px #777;
+ }
+}

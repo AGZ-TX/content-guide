@@ -21,3 +21,9 @@ The orange needle shows the suggested camera direction relative to the map. Tap 
 Tap the time to choose morning or evening light, change the local date, or switch between people and scenery. Now follows the selected place's clock. Camera bearings use the sun, subject type and sampled terrain. Open shade is a suggestion for high sun. Weather, shade from buildings and trees, and measured exposure are unknown. Crowd stars are estimates by place type, weekday and hour.
 
 Run `node --test sunlight.test.mjs guide/library.test.mjs` to check compass alignment and lighting rules.
+
+## Using the controls
+
+An orange outline marks the selected frame. A corner check marks each captured shot. Tap the check beside the instructions to change its status, or use List. Swipe across the large photo or focus it and use the left and right arrow keys to change angles. Tap the photo to enlarge it.
+
+Run `node --test guide/interaction.test.mjs` with Chromium installed for Playwright or `CHROMIUM_PATH` set to its executable. The browser test serves files from the checkout through intercepted requests. It checks mobile and desktop layouts, dialog interruption, reduced motion, checklist feedback and all 12 comparisons.

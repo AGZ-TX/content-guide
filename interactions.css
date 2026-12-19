@@ -1,0 +1,60 @@
+:root {
+  --out: cubic-bezier(.23,1,.32,1);
+  --sheet: cubic-bezier(.32,.72,0,1);
+}
+:where(button, summary, a, select, .entry, [role=button]) {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+:where(button,summary,select,.entry) {
+  -webkit-user-select:none;
+  user-select:none;
+}
+:is(button,a,select,summary,input,[role=button]):focus-visible {
+  outline: 2px solid #ffa16d;
+  outline-offset: -2px;
+}
+@media (hover:hover) and (pointer:fine) {
+  :is(button:enabled,a,summary):hover {filter:brightness(1.14)}
+  #source:hover,.ways a:hover {text-decoration:underline}
+  #picker #filters button:not([aria-pressed=true]):hover {color:var(--accent)}
+  nav .glass:hover,#switch #search:hover,#tools #directions:hover {background:#29292944}
+}
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-keyboard]) :is(button:enabled:not(.pin,#handle,#shotPhoto),.ways a,#real) {
+    transition: scale 160ms var(--out);
+  }
+  html:not([data-keyboard]) :is(button:enabled:not(.pin,#handle,#shotPhoto),.ways a,#real):active {
+    scale:.97;
+    transition-duration:100ms;
+  }
+  html:not([data-keyboard]) .lesson summary svg {transition:transform 180ms var(--out)}
+}
+@media (prefers-reduced-motion:reduce) {
+  button:active,summary:active {opacity:.72}
+}
+
+/* Keep native modal focus and Escape behavior. The whole surface moves together. */
+dialog {overscroll-behavior:contain}
+html:has(dialog:modal) {overflow:hidden}
+@media (prefers-reduced-motion:no-preference) {
+  @supports (transition-behavior:allow-discrete) {
+    html:not([data-keyboard]) dialog {
+      opacity:0;
+      transform:scale(.975);
+      transition:opacity 140ms ease,transform 140ms var(--out),display 140ms allow-discrete,overlay 140ms allow-discrete;
+    }
+    html:not([data-keyboard]) dialog[open] {
+      opacity:1; transform:none; transition-duration:210ms;
+    }
+    html:not([data-keyboard]) dialog::backdrop {
+      opacity:0; transition:opacity 140ms ease,display 140ms allow-discrete,overlay 140ms allow-discrete;
+    }
+    html:not([data-keyboard]) dialog[open]::backdrop {opacity:1;transition-duration:210ms}
+    dialog:not([open]),dialog:not([open])::backdrop {pointer-events:none}
+    @starting-style {
+      html:not([data-keyboard]) dialog[open] {opacity:0;transform:scale(.975)}
+      html:not([data-keyboard]) dialog[open]::backdrop {opacity:0}
+    }
+  }
+}

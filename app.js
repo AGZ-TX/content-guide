@@ -1,3 +1,4 @@
+import {swipeFrames} from './swipe.js'
 import {technique,diagram} from './guide/composition.js';
 import {scenes,light as lightingTips,roles,paint,source,firstRef} from './guide/places.js';
 import { crowd } from "./guide/crowds.js";
@@ -100,9 +101,8 @@ let framing = false,
 try { if(localStorage.getItem("cg-map-theme")==="dark") theme="dark"; }catch{}
 const initial = latLng(spots[16]);
 const ll = (p) => [p.lng, p.lat];
-const duration = matchMedia("(prefers-reduced-motion: reduce)").matches
-  ? 0
-  : 480;
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+const cameraTime = () => reduced.matches || document.documentElement.hasAttribute("data-keyboard") ? 0 : 280;
 const padding = () => ({
   top: innerHeight < 640 ? 70 : 116,
   bottom: document.body.classList.contains("full")
@@ -378,7 +378,7 @@ function setup() {
       map.easeTo({
         center: e.lngLat,
         zoom: Math.max(13.4, map.getZoom() + 3),
-        duration,
+        duration: cameraTime(),
       });
       return;
     }
@@ -416,7 +416,7 @@ try {
   throw err;
 }
 function focusOn(p, opts = {}) {
-  map.easeTo({ center: ll(p), padding: padding(), duration, ...opts });
+  map.easeTo({ center: ll(p), padding: padding(), duration: cameraTime(), ...opts });
 }
 function pin(p, el) {
   const marker = new GL.Marker({ element: el, opacityWhenCovered: "1" })
@@ -746,7 +746,7 @@ function renderPlaces(rows,failed,current,curated) {
       focusOn(row.p);
       $("list").scrollTo({
         left: tile.offsetLeft - 14,
-        behavior: duration ? "smooth" : "instant",
+        behavior: cameraTime() ? "smooth" : "instant",
       });
     };
   });
@@ -808,11 +808,11 @@ $("date").onchange = $("time").onchange = () => {
   liveTime=false;
   choose(picked);
 };
-$("plus").onclick = () => map.zoomIn();
-$("minus").onclick = () => map.zoomOut();
+$("plus").onclick = () => map.zoomIn({duration:cameraTime()});
+$("minus").onclick = () => map.zoomOut({duration:cameraTime()});
 $("tilt").onclick = () => {
   map.stop()
-  map.easeTo({pitch:50,duration})
+  map.easeTo({pitch:50,duration: cameraTime()})
 };
 $("theme").onclick = () => {
   theme = theme === "dark" ? "light" : "dark";
@@ -833,11 +833,12 @@ function panels(full) {
   if (document.body.classList.contains("full") === full) return;
   foldCredits();
   document.body.classList.toggle("full", full);
+  $("tray").inert=full;
   $("full").ariaLabel = full ? "Show panels" : "Full map";
   $("full").innerHTML = full
     ? '<svg viewBox="0 0 24 24" stroke="currentColor" fill="none"><path d="M3 9h6V3m6 0v6h6M3 15h6v6m6 0v-6h6"/></svg>'
     : '<svg viewBox="0 0 24 24" stroke="currentColor" fill="none"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></svg>';
-  map.easeTo({ center: map.getCenter(), padding: padding(), duration });
+  map.easeTo({ center: map.getCenter(), padding: padding(), duration: cameraTime() });
 }
 $("list").addEventListener(
   "wheel",
@@ -852,37 +853,40 @@ const toggle = () => panels(!document.body.classList.contains("full"));
 $("full").onclick = toggle;
 $("handle").onclick = toggle;
 const tray = $("tray");
-tray.onpointerdown = (e) => {
-  if (e.target.closest("select,a,#side")) return;
-  const x = e.clientX,
-    y = e.clientY,
-    base = document.body.classList.contains("full")
-      ? tray.offsetHeight - 26
-      : 0;
-  let active = false;
-  tray.onpointermove = (v) => {
-    const dy = v.clientY - y;
-    if (
-      !active &&
-      Math.abs(dy) > 10 &&
-      Math.abs(dy) > Math.abs(v.clientX - x)
-    ) {
-      active = true;
-      tray.setPointerCapture(e.pointerId);
-      tray.style.transition = "none";
-    }
-    if (active)
-      tray.style.transform = "translateY(" + Math.max(0, base + dy) + "px)";
-  };
-  tray.onpointerup = tray.onpointercancel = (v) => {
-    tray.onpointermove = tray.onpointerup = tray.onpointercancel = null;
-    if (active) {
-      tray.style.transition = tray.style.transform = "";
-      panels(base + v.clientY - y > (base ? base - 45 : 45));
-    }
-  };
+let drag;
+tray.onpointerdown = e => {
+  if (drag || !e.isPrimary || e.button || e.target.closest("select,a,#side")) return;
+  const y = new DOMMatrixReadOnly(getComputedStyle(tray).transform === "none" ? undefined : getComputedStyle(tray).transform).m42;
+  drag = {id:e.pointerId, x:e.clientX, y:e.clientY, base:y, last:e.clientY, time:e.timeStamp, speed:0, height:tray.offsetHeight};
 };
-
+tray.onpointermove = e => {
+  if (drag?.id !== e.pointerId) return;
+  const dy=e.clientY-drag.y;
+  if (!drag.active) {
+    const dx=Math.abs(e.clientX-drag.x);
+    if (Math.max(dx,Math.abs(dy))<10) return;
+    if (dx>=Math.abs(dy)) {drag=null;return}
+    drag.active=true;
+    tray.setPointerCapture(e.pointerId);
+    tray.style.transition="none";
+  }
+  const dt=e.timeStamp-drag.time;
+  if (dt>0) drag.speed=(e.clientY-drag.last)/dt;
+  drag.time=e.timeStamp;
+  drag.last=e.clientY;
+  const offset=drag.base+dy;
+  const y=offset<0 ? -Math.sqrt(-offset)*1.7 : offset;
+  tray.style.transform="translateY("+y+"px)";
+};
+tray.onpointerup = tray.onpointercancel = tray.onlostpointercapture = e => {
+  if (drag?.id !== e.pointerId) return;
+  const d=drag;
+  drag=null;
+  if (!d.active) return;
+  const speed=e.timeStamp-d.time<80 ? d.speed : 0;
+  tray.style.transition=tray.style.transform="";
+  if(e.type==="pointerup") panels(Math.abs(speed)>.45 ? speed>0 : d.base+e.clientY-d.y>d.height*.4);
+};
 let landmarks = [],
   aim = null,
   inspection = 0;
@@ -1377,7 +1381,7 @@ for (const [id, dir] of [
         ((Math.round(strip.scrollLeft / step) + dir + strip.children.length) %
           strip.children.length) *
         step,
-      behavior: duration ? "smooth" : "instant",
+      behavior: cameraTime() ? "smooth" : "instant",
     });
   };
 function frame() {
@@ -1415,7 +1419,7 @@ function activate(t, scroll = true) {
   if (scroll)
     list.scrollTo({
       left: t.btn.offsetLeft - (list.clientWidth - t.btn.offsetWidth) / 2,
-      behavior: duration ? "smooth" : "instant",
+      behavior: cameraTime() ? "smooth" : "instant",
     });
   destinationDot.node.hidden = false;
   destinationDot.at(t.p);
@@ -1676,6 +1680,8 @@ const related={
   31:[1,29],32:[36,19],33:[3,27,19],34:[8,35,42],35:[28,34],36:[25,13],37:[26,0,46],
   41:[30,38],45:[19,28],46:[0,37]
 };
+let changeReference
+swipeFrames($("shotPhoto"),delta=>changeReference?.(delta))
 function showReference(row,scene,index){
   const ideas=[scene,...(related[scene]||[])];
   let current=0;
@@ -1686,16 +1692,10 @@ function showReference(row,scene,index){
   }
   $("otherAngle").hidden=ideas.length<2;
   $("otherAngle").onclick=()=>step(1);
-  let start,swiped=false;
+  changeReference=step;
   $("shotPhoto").onclick=()=>{
-    if(swiped){swiped=false;return}
     const on=$("shotPhoto").getAttribute("aria-pressed")==="true";
     $("shotPhoto").setAttribute("aria-pressed",!on);
-  };
-  $("shotPhoto").ontouchstart=e=>{swiped=false;start=e.touches[0].clientX};
-  $("shotPhoto").ontouchend=e=>{
-    const delta=e.changedTouches[0].clientX-start;
-    if(Math.abs(delta)>44){swiped=true;step(delta<0?1:-1)}
   };
   const tabs=$("shotTabs");
   tabs.replaceChildren();

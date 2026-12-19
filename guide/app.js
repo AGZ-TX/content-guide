@@ -1,132 +1,203 @@
+import {technique,diagram} from './composition.js'
 import {crowd} from './crowds.js'
 let day,hour
 const $=id=>document.getElementById(id)
-const scenes=[
- ['Café',
-  ['Listen','Leave space toward the other person.',359,151,615,136],
-  ['Test','Frame the phone over a shoulder.',581,368,516,155],
-  ['Tap','Cut to the thumb as it pauses.',424,273],
-  ['Outside','Shoot through glass. Keep both faces clear.',424,278]],
- ['Outdoors',
-  ['Reflect','Leave the ridge open beside your face.',522,125,670,80],
-  ['Walk','Leave open trail ahead of the walker.',459,294,181,301],
-  ['Footstep','Get low. Catch the heel lifting.',369,312,509,239],
-  ['Ridge','Layer cactus, valley and distant peaks.',189,315,514,131]],
- ['Studio',
-  ['Update','Face the window. Let one cheek fall into shade.',389,117,734,99],
-  ['Build','Look down over the bench. Keep both hands in.',402,354],
-  ['Screw','Fill the frame with the turning point.',364,320],
-  ['Doorway','Use the doorway to frame the desk.',473,240]],
- ['Transit',
-  ['Depart','Keep the platform visible past your face.',362,119,158,127],
-  ['Cross','Lock the frame. Walk through the light.',429,230,178,243],
-  ['Ticket','Cut in just before the card touches.',526,285],
-  ['Tracks','Center the tracks where the lines meet.',397,257]]
-]
-scenes[1][0]='Mountains'
-scenes.push(...more)
-scenes[5][0]='Weights gym'
-scenes[16][0]='Cathedral Park'
-scenes[1][0]='Franklin Mountains'
-const roles=['A · Voice','B · Action','C · Detail','Wide']
+import {scenes,light,roles,sources,source,firstRef,paint as picture} from './places.js'
 const groups=[
  ['Portland',[16,24,25,26,27,28,29,30]],
  ['El Paso',[1,31,32,33,34,35,36,37]],
- ['Cities',[17,18,19,12,3]],
+ ['Work',[38,39,40,41,42,43,44,2,8]],
+ ['Indoors',[4,6,7,0,9,46]],
+ ['Cities',[17,18,19,12,3,45,47]],
  ['Gyms',[20,21,22,5,23]],
- ['Indoors',[4,2,6,7,8,0,9]],
  ['Terrain',[10,11,13,14,15]]
 ]
-const order=groups.flatMap(g=>g[1]), seq=[3,0,1,2,0], times=[1750,2300,1650,1250,1900]
-let scene=16, shot=0, guides=true, playing=false, timer, lessonTimer
-let done={}
+import {montages} from './montages.js'
+import {lead,reelFor,paintBeat,credit} from './places.js'
+const order=groups.flatMap(g=>g[1])
+let scene=16,shot=lead(scene),guides=true,playing=false,timer,lessonTimer
+let reel=null,beat=0,done={}
 try{
  const saved=JSON.parse(localStorage.getItem('cg-last'))
- if(saved&&order.includes(saved.scene)&&roles[saved.shot]){scene=saved.scene;shot=saved.shot}
+ if(saved?.edition===3&&order.includes(saved.scene)&&scenes[saved.scene][saved.shot+1]){
+  scene=saved.scene;shot=saved.shot
+  if(montages[saved.reel]?.[4][saved.beat]){reel=saved.reel;beat=saved.beat}
+ }
+ done=JSON.parse(localStorage.getItem('vlog-list'))||{}
 }catch{}
-try{done=JSON.parse(localStorage.getItem('vlog-list'))||{}}catch{}
-function picture(el,s,i){
- el.style.backgroundImage='url(assets/'+s+'.webp?grade=2)'
- el.style.backgroundPosition=(i%2?'99.5%':'0.5%')+' '+(i>1?'99.5%':'0.5%')
-}
 function button(parent,text,fn){
  const b=document.createElement('button');b.textContent=text;b.onclick=fn;$(parent).append(b);return b
 }
 function active(parent,i){
  Array.from($(parent).children).forEach((b,j)=>b.setAttribute('aria-pressed',j===i))
 }
+const slot=()=>reel==null?shot%4:beat
+const base=()=>shot>=firstRef?firstRef:0
+const items=()=>reel==null?roles:montages[reel][4]
+const prefix=()=>reel==null?scene+'-':'cut-'+scene+'-'+reel+'-'
+const roleName={A:'Voice',B:'Action',C:'Detail',W:'Wide'}
 function update(){
- $('count').textContent=roles.filter((_,i)=>done[scene+'-'+i]).length+'/4'
- $('got').setAttribute('aria-pressed',!!done[scene+'-'+shot])
- $('got').setAttribute('aria-label',done[scene+'-'+shot]?'Mark shot missing':'Mark shot captured')
+ const key=prefix(),list=items()
+ $('count').textContent=list.filter((_,i)=>done[key+i]).length+'/'+list.length
+ $('got').setAttribute('aria-pressed',!!done[key+slot()])
+ $('got').setAttribute('aria-label',done[key+slot()]?'Mark shot missing':'Mark shot captured')
  try{localStorage.setItem('vlog-list',JSON.stringify(done))}catch{}
 }
+function paintThumb(node,i){
+ if(reel==null)picture(node,scene,base()+i)
+ else paintBeat(node,reel,i)
+}
 function show(i){
- shot=i
- if(!playing)try{localStorage.setItem('cg-last',JSON.stringify({scene,shot}))}catch{}
- const [name,cue,x,y,X,Y]=scenes[scene][i+1]
- picture($('photo'),scene,i)
+ if(reel==null)shot=base()+i
+ else beat=i
+ if(!playing)try{localStorage.setItem('cg-last',JSON.stringify({scene,shot,reel,beat,edition:3}))}catch{}
+ let cue,tip,frame,caption
+ if(reel==null){
+  cue=scenes[scene][shot+1][1];tip=light[scene][shot]
+  frame=source(scene,shot)
+  caption=technique(scene,shot)
+  if(!frame)caption+=scene===40?' · Gaming adaptation':' · Illustration'
+  $('lines').innerHTML=diagram(scene,shot)
+ }else{
+  const [,,video,lighting,list]=montages[reel]
+  const [,time,role,angle,instruction]=list[i]
+  cue=instruction;tip=lighting;frame=credit(video,time)
+  caption=roleName[role]+' · Angle '+angle+(playing?' · Preview':'')
+  $('lines').replaceChildren()
+ }
+ paintThumb($('photo'),i)
  $('photo').setAttribute('role','button')
- $('photo').setAttribute('aria-label',scenes[scene][0]+' · '+name+'. '+cue)
+ $('photo').setAttribute('aria-label',scenes[scene][0]+' · '+cue)
  $('cue').textContent=cue
- $('tip').textContent=light[scene][i]
- $('lines').innerHTML='<path stroke="#fff" opacity=".52" fill="none" stroke-width="1.5" d="M267 0V450M533 0V450M0 150H800M0 300H800"/>'+
- '<g stroke="#ffda62" stroke-width="3" fill="none"><circle cx="'+x+'" cy="'+y+'" r="27"/>'+
- (X?'<path stroke-dasharray="8 7" d="M'+x+' '+y+'L'+X+' '+Y+'"/><circle cx="'+X+'" cy="'+Y+'" r="5" fill="#ffda62"/>':'')+'</g>'
+ $('tip').textContent=tip
+ $('technique').textContent=caption
+ $('source').hidden=!frame
+ if(frame){
+  $('source').href=frame.url
+  $('source').textContent='Daniel Dalen · '+frame.stamp+' ↗'
+ }
  $('lines').style.display=guides&&!playing?'block':'none'
  $('grid').setAttribute('aria-pressed',guides&&!playing)
  active('roll',i);update()
 }
 function stop(){
  clearTimeout(timer);playing=false;$('play').innerHTML='<span>▶</span> Play cut'
- $('progress').getAnimations().forEach(a=>a.cancel());show(shot)
+ $('progress').getAnimations().forEach(a=>a.cancel())
+ show(slot())
 }
-function select(s,first=0){
- stop();match=null;scene=s;placeCard();active('scenes',order.indexOf(s));$('roll').replaceChildren()
- roles.forEach((role,i)=>{
+function render(){
+ active('modes',reel!=null?2:base()?0:1)
+ $('sequence').hidden=reel==null
+ $('grid').hidden=reel!=null
+ $('roll').replaceChildren()
+ $('roll').classList.toggle('beats',reel!=null)
+ $('ideas').textContent=sources[scene][0]!=null?'More shots':'Shot ideas'
+ if(reel!=null){
+  $('chooseCut').textContent=montages[reel][0]
+  $('total').textContent=items().length+' shots · '+new Set(items().map(b=>b[3])).size+' angles'
+ }
+ items().forEach((item,i)=>{
   const b=button('roll','',()=>{stop();show(i)})
-  b.innerHTML='<div class="shot"><div class="photo"></div></div><div><small>'+role+'</small>'+scenes[s][i+1][0]+'</div>'
-  picture(b.querySelector('.photo'),s,i)
+  const label=reel==null?item:(i+1)+' · '+item[2]
+  const title=reel==null?scenes[scene][base()+i+1][0]:'∠ '+item[3]
+  b.innerHTML='<div class="shot"><div class="photo"></div></div><div><small>'+label+'</small>'+title+'</div>'
+  if(reel!=null)b.ariaLabel='Shot '+(i+1)+', '+roleName[item[2]]+', angle '+item[3]+'. '+item[4]
+  paintThumb(b.querySelector('.photo'),i)
  })
- show(first)
+ show(slot())
+}
+function select(s,first=lead(s),restore=false){
+ if(playing)stop()
+ if(!restore){match=null;reel=null;beat=0}
+ scene=s;shot=first;placeCard();active('scenes',order.indexOf(s));render()
  const bar=$('scenes'),current=bar.children[order.indexOf(s)]
  bar.scrollLeft+=current.getBoundingClientRect().left-bar.getBoundingClientRect().left-5
 }
 order.forEach(s=>button('scenes',scenes[s][0],()=>select(s)))
+function mode(offset){
+ stop();reel=null;shot=shot%4+offset;render()
+}
+$('refMode').onclick=()=>mode(firstRef)
+$('ideas').onclick=()=>mode(0)
+function chooseCut(m){
+ stop();reel=m;beat=0;render()
+}
+$('montage').onclick=()=>{if(reel==null)chooseCut(reelFor(scene))}
+const reelPicker=$('reelPicker')
+$('chooseCut').onclick=()=>{
+ stop()
+ const grid=$('reelGrid')
+ grid.replaceChildren()
+ const local=reelFor(scene)
+ const categories=[montages[local][1],...montages.map(m=>m[1])]
+ for(const name of new Set(categories)){
+  const title=document.createElement('h3')
+  title.textContent=name;grid.append(title)
+  montages.forEach(([label,category,,,list],m)=>{
+   if(category!==name)return
+   const b=button('reelGrid','',()=>{reelPicker.close();chooseCut(m)})
+   b.setAttribute('aria-pressed',reel===m)
+   b.innerHTML='<div class="photo"></div><span>'+label+'<small>'+list.length+' shots · '+new Set(list.map(beat=>beat[3])).size+' angles</small></span>'
+   paintBeat(b.firstChild,m,Math.floor(list.length/2))
+  })
+ }
+ reelPicker.showModal()
+ reelPicker.scrollTop=0
+}
+reelPicker.querySelector('button').onclick=()=>reelPicker.close()
+let swipeX,swipeY
+$('photo').ontouchstart=e=>{swipeX=e.touches[0].clientX;swipeY=e.touches[0].clientY}
+$('photo').ontouchend=e=>{
+ const dx=e.changedTouches[0].clientX-swipeX,dy=e.changedTouches[0].clientY-swipeY
+ if(Math.abs(dx)>Math.max(44,Math.abs(dy))){
+  e.preventDefault();stop();show((slot()+items().length+(dx<0?1:-1))%items().length)
+ }
+}
 $('play').onclick=()=>{
  if(playing)return stop()
- playing=true;$('play').innerHTML='<span>■</span> Stop'
+ playing=true;$('play').innerHTML='<span class="stop">■</span> Stop'
+ const seq=reel==null?[3,0,1,2,0]:items().map((_,i)=>i)
  function cut(j){
   if(j===seq.length)return stop()
-  show(seq[j]);$('progress').animate([{width:'0%'},{width:'100%'}],times[j])
-  timer=setTimeout(()=>cut(j+1),times[j])
+  const i=seq[j],ms=reel==null?[1750,2300,1650,1250,1900][j]:({A:1550,B:950,C:650,W:1200})[items()[i][2]]
+  show(i);$('progress').animate([{width:'0%'},{width:'100%'}],ms)
+  timer=setTimeout(()=>cut(j+1),ms)
  }
  cut(0)
 }
-$('grid').onclick=()=>{if(playing){stop();guides=true}else guides=!guides;show(shot)}
-$('got').onclick=()=>{const k=scene+'-'+shot;done[k]=!done[k];update()}
+$('grid').onclick=()=>{if(playing){stop();guides=true}else guides=!guides;show(slot())}
+$('got').onclick=()=>{const k=prefix()+slot();done[k]=!done[k];update()}
 function list(){
  stop();$('list').replaceChildren()
- function group(title,items){
+ function group(title,entries,shots=false){
   const h=document.createElement('h3');h.textContent=title;$('list').append(h)
-  items.forEach((item,i)=>{
-   const k=scene+'-'+(items===roles?i:'setup'+i)
+  entries.forEach((item,i)=>{
+   const k=prefix()+(shots?i:'setup'+i)
    const label=document.createElement('label');label.className='entry'
-   label.innerHTML='<input type="checkbox">'+(items===roles?'<div class="shot"><div class="photo"></div></div>'+item+' · '+scenes[scene][i+1][0]:item)
-   if(items===roles)picture(label.querySelector('.photo'),scene,i)
+   label.innerHTML='<input type="checkbox">'
+   if(shots){
+    const thumb=document.createElement('div')
+    thumb.className='shot';thumb.innerHTML='<div class="photo"></div>'
+    paintThumb(thumb.firstChild,i);label.append(thumb)
+    label.append(reel==null?item+' · '+scenes[scene][base()+i+1][0]:(i+1)+'. '+roleName[item[2]]+' · Angle '+item[3]+' — '+item[4])
+   }else label.append(item)
    const input=label.querySelector('input');input.checked=!!done[k];input.onchange=()=>{done[k]=input.checked;update()}
    $('list').append(label)
   })
  }
- group(scenes[scene][0],roles)
+ group(reel==null?scenes[scene][0]:montages[reel][0],items(),true)
  group('Before recording',['Wipe the lens. Brace the phone.','Check the edges. Lock focus and exposure.','Play back a mic test with headphones.'])
  group('Before leaving',['Hold still before and after each action.','Capture room tone and a clean exit.'])
 }
-const dialog=document.querySelector('dialog')
+const dialog=$('list').closest('dialog')
 $('check').onclick=()=>{list();dialog.showModal()}
 $('close').onclick=()=>dialog.close()
-$('reset').onclick=()=>{for(const k in done)if(k.startsWith(scene+'-'))delete done[k];update();list()}
+$('reset').onclick=()=>{for(const k in done)if(k.startsWith(prefix()))delete done[k];update();list()}
 const lessons=[
+ ['Framing',16,1,'Symmetry · walk toward the lens','Lead room · cross the frame',{alternative:24}],
+ ['Desk',38,1,'Daniel · directly above','Adaptation · typing',{sourceShot:5}],
+ ['Screen',40,0,'Daniel · desk height','Adaptation · gaming',{sourceShot:4}],
+ ['Window',39,0,'Daniel · laptop profile','Adaptation · night edit',{sourceShot:4}],
  ['Stability',1,1,'Loose wrist','Brace both elbows',{motion:true}],
  ['Look room',0,0,'Facing the edge','Space to look into',{transform:'scale(1.65) translateX(22%)'}],
  ['Horizon',1,3,'Tilted skyline','Level the phone',{transform:'rotate(10deg) scale(1.34)'}],
@@ -137,14 +208,23 @@ const lessons=[
  ['Action',3,1,'Feet cut off','Leave floor in frame',{transform:'scale(1.54) translateY(15%)'}]
 ]
 function compare(n){
- clearInterval(lessonTimer);active('lessons',n);$('pair').replaceChildren()
+ clearInterval(lessonTimer);$('pair').replaceChildren()
  const [,s,i,bad,good,opts]=lessons[n]
  for(const side of [0,1]){
   const fig=document.createElement('figure')
   fig.innerHTML='<div class="sample"><div class="photo"></div></div><figcaption><b>'+(side?'✓':'×')+'</b>'+(side?good:bad)+'</figcaption>'
   $('pair').append(fig)
   const p=fig.querySelector('.photo');picture(p,s,i);enlarge(p.parentElement);p.parentElement.setAttribute('aria-label','Enlarge '+(side?good:bad))
-  if(!side){
+  if(opts.sourceShot){
+   picture(p,s,side?i:opts.sourceShot)
+   fig.querySelector('b').remove()
+   fig.querySelector('.sample').onclick=()=>{select(s,side?i:opts.sourceShot);window.scrollTo(0,0)}
+  }else if(opts.alternative){
+   const ref=side?opts.alternative:s
+   picture(p,ref,i)
+   fig.querySelector('b').remove()
+   fig.querySelector('.sample').onclick=()=>{select(ref,i);window.scrollTo(0,0)}
+  }else if(!side){
    if(opts.motion)p.classList.add('shake')
    if(opts.transform)p.style.transform=opts.transform
    if(opts.filter)p.style.filter=opts.filter
@@ -154,8 +234,12 @@ function compare(n){
   }
  }
 }
-lessons.forEach(([name],i)=>button('lessons',name,()=>compare(i)))
-compare(0)
+lessons.forEach(([name],i)=>$('lessons').add(new Option(name,i)))
+$('lessons').onchange=()=>compare($('lessons').selectedIndex)
+$('comparisons').ontoggle=()=>{
+ if($('comparisons').open)compare($('lessons').selectedIndex)
+ else {clearInterval(lessonTimer);$('pair').replaceChildren()}
+}
 const zoom=document.createElement('dialog')
 zoom.id='zoom'
 zoom.innerHTML='<div class="top"><span></span><button aria-label="Close enlarged shot">×</button></div><div class="sample" tabindex="0" role="button" aria-label="Close enlarged shot"></div>'
@@ -184,18 +268,34 @@ const picker=$('picker')
 const filters=document.createElement('div')
 filters.id='filters'
 picker.querySelector('.top').append(filters)
+const lens=$('byTechnique')
+const techniques=new Set(order.flatMap(s=>sources[s].map((_,i)=>technique(s,i))))
+for(const t of [...techniques].sort())lens.add(new Option(t,t))
+function tileFor(s,i,byTechnique){
+ const tile=button('groups','',()=>{picker.close();select(s,i)})
+ tile.innerHTML='<div class="photo"></div><span>'+scenes[s][0]+(byTechnique?' · '+roles[i%4].split(' · ')[0]:'')+'</span>'
+ picture(tile.firstChild,s,i)
+}
+lens.onchange=()=>{
+ if(!lens.value)return browse(groups.findIndex(g=>g[1].includes(scene)))
+ $('groups').replaceChildren()
+ filters.hidden=true
+ const seen=new Set()
+ for(const refs of [true,false])for(const s of order)sources[s].forEach((id,i)=>{
+   if((id!=null)!==refs||technique(s,i)!==lens.value||seen.has(id))return
+   if(id!=null)seen.add(id)
+   tileFor(s,i,true)
+ })
+ picker.scrollTop=0
+}
 function browse(n){
+ lens.value=''
+ filters.hidden=false
  active('filters',n)
  const group=$('groups')
  group.replaceChildren()
  group.className='tiles'
- for(const s of groups[n][1]){
-  const tile=document.createElement('button')
-  tile.innerHTML='<div class="photo"></div><span>'+scenes[s][0]+'</span>'
-  picture(tile.firstChild,s,[1,5,10,11,12,14,20,21,22,23].includes(s)?1:3)
-  tile.onclick=()=>{picker.close();select(s)}
-  group.append(tile)
- }
+ for(const s of groups[n][1]) tileFor(s,lead(s),false)
  picker.scrollTop=0
 }
 groups.forEach(([title],i)=>button('filters',title,()=>browse(i)))
@@ -210,10 +310,12 @@ function placeCard(){
  $('placeCard').hidden=!p
  if(!p)return
  $('destination').textContent=p.name
- const local=new Intl.DateTimeFormat('en-CA',{timeZone:p.city==='Portland'?'America/Los_Angeles':'America/Denver',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())
+ const timeZone=p.zone||(p.city==='Portland'?'America/Los_Angeles':'America/Denver')
+ const now=new Date()
+ const local=new Intl.DateTimeFormat('en-CA',{timeZone,year:'numeric',month:'2-digit',day:'2-digit'}).format(now)
  const weekday=new Date((day||local)+'T12:00').getDay()||7
- const h=hour?parseInt(hour,10):16
- const rating=crowd(scene,p.category,weekday,h)
+ const h=hour?parseInt(hour,10):Number(new Intl.DateTimeFormat('en-GB',{timeZone,hour:'2-digit',hourCycle:'h23'}).format(now))
+ const rating=crowd(p.sourceScene??scene,p.category,weekday,h)
  $('expected').textContent='Est. crowd '+rating.stars+' · '+(h%12||12)+(h>=12?' PM':' AM')
  $('onMap').textContent=navigator.onLine?'View map':'Copy coordinates'
  $('pano').hidden=!navigator.onLine
@@ -242,13 +344,17 @@ async function openMap(){
 $('mapTop').onclick=$('onMap').onclick=openMap
 window.addEventListener('message',e=>{
  if(e.source!==parent||e.origin!==location.origin||e.data?.type!=='select')return
- if(Number.isInteger(e.data.id)&&scenes[e.data.id]&&scene!==e.data.id)select(e.data.id)
+ const {id,shot:index}=e.data
+ if(Number.isInteger(id)&&scenes[id]){
+  select(id,Number.isInteger(index)&&index>=0&&scenes[id][index+1]?index:lead(id))
+  if(e.data.mode==='montage')chooseCut(reelFor(id))
+ }
  day=e.data.day;hour=e.data.hour
  match=e.data.match||null
  placeCard()
  window.scrollTo(0,0)
 })
-select(scene,shot)
+select(scene,shot,true)
 $('places').disabled=false
 fetch('spots.json').then(r=>r.json()).then(data=>{spots=data;placeCard()})
 

@@ -2,10 +2,22 @@
 
 The home screen opens the shot library. Choose All places, then Portland or El Paso. View map opens the corresponding scouting point. Tap a second spot to move, then Shots to see its reference sequence. Search and GPS start an ordinary nearby search. Frame shot opens the light, terrain and aerial controls.
 
-The scene sheets are AI-generated visual studies graded once with Aesthetic. They simulate the camera look. They are not photographs of the pins. Scouting points identify a nearby starting area, especially for indoor and private settings. Confirm sightlines, access and permission locally.
+Ref opens real Daniel Dalen frames selected for composition. Use the timestamp to see the source on YouTube. Shot ideas shows illustrated alternatives graded with Aesthetic. More shots shows other real examples. The reference locations can differ from the pins. Scouting points identify a nearby starting area, especially for indoor and private settings. Confirm sightlines, access and permission locally.
 
 Area photos link to their Wikimedia Commons file pages via the full photo view. See [location sources](guide/README.md) and [map credits](NOTICES.txt). Street View launches Google Maps at the selected coordinates where coverage exists. The map requires WebGL 2 and uses MapLibre in 3D.
 
 Install from the browser, or use Share → Add to Home Screen in iPhone Safari. Open List to check that shots are saved offline. Shot choices and lists stay on the device. The service worker stores the local application, reference frames and scouting coordinates. Maps, area photos, directions and Street View need a connection.
 
 Run npm ci and npm run build after changing the map code or guide/spots.json. Bump CACHE in sw.js on each release. Keep the asset count there in sync with guide/assets.
+
+## Finding a frame
+
+Tap A, B, C or Wide on a place card to preview a speaking shot, action, detail or establishing shot. Swipe the image for other compositions. Wide shows the establishing frame. Open shot guide keeps the selected location while you check off the chosen example. Similar shots are ideas from another setting.
+
+Choose Montage for a suggested sequence. Tap its name to see all 45 sets. Numbers identify setups that can be reused during a shoot. Play cut previews suggested pacing. List tracks what you have filmed. Expand Compare shots and select a technique to see the pair.
+
+The orange needle shows the suggested camera direction relative to the map. Tap to put that direction at the top, then tap again for north. The small sun sits at its local azimuth. A gray needle labeled North appears when no sun-based direction is available. The dial does not use phone orientation.
+
+Tap the time to choose morning or evening light, change the local date, or switch between people and scenery. Now follows the selected place's clock. Camera bearings use the sun, subject type and sampled terrain. Open shade is a suggestion for high sun. Weather, shade from buildings and trees, and measured exposure are unknown. Crowd stars are estimates by place type, weekday and hour.
+
+Run `node --test sunlight.test.mjs guide/library.test.mjs` to check compass alignment and lighting rules.

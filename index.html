@@ -8,8 +8,8 @@
     />
     <title>Content Guide</title>
     <link rel="stylesheet" href="maplibre-gl.css" />
-    <link rel="stylesheet" href="style.css?v=6" />
-    <meta name="theme-color" content="#101110">
+    <link rel="stylesheet" href="style.css?v=10" />
+    <meta name="theme-color" content="#000000">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Content Guide">
     <link rel="manifest" href="manifest.webmanifest">
@@ -20,40 +20,53 @@
   <body>
     <main>
       <div id="map"></div>
+      <button id="cameraCompass" hidden>
+        <span id="dial" aria-hidden="true">
+          <span id="northMark">N</span>
+          <span id="sunMark"><i data-lucide="sun"></i></span>
+          <svg id="needle" viewBox="0 0 48 48" aria-hidden="true">
+            <path d="M24 3 39 40 24 33 9 40Z" stroke="#000000" stroke-linejoin="round" stroke-width="3.5" fill="#ffa16d"/>
+            <path d="M24 7 24 31 12 37Z" fill="#ffa16d"/>
+          </svg>
+        </span>
+        <span id="compassLabel"><span></span></span>
+      </button>
       <header>
-        <div id="switch"><button class="glass" id="guideButton">‹ Shots</button><button class="glass" id="search" aria-label="Search locations">
-          <i data-lucide="search"></i>Search
-        </button></div>
-        <div id="clock" class="glass">
-          <input aria-label="Shoot date" type="date" id="date" /><input
-            aria-label="Local time"
-            type="time"
-            id="time"
-          /><input
-            aria-label="Time of day"
-            id="scrub"
-            type="range"
-            min="0"
-            max="1439"
-          />
+        <div id="switch">
+          <button class="glass" id="guideButton"><i data-lucide="images"></i>Shots</button>
+          <button class="glass" id="search" aria-label="Search locations"><i data-lucide="search"></i></button>
+        </div>
+        <button id="lightTile" class="glass" aria-expanded="false" aria-controls="clock">
+          <span id="lightIcon"></span><span id="localTime"></span><span id="tip"></span>
+        </button>
+        <div id="clock" class="glass" hidden>
+          <div class="dateRow">
+            <input aria-label="Shoot date" type="date" id="date" required/>
+            <input aria-label="Local time" type="time" id="time" required/>
+          </div>
+          <div class="presets">
+            <button id="now">Now</button>
+            <button id="early"><i data-lucide="sunrise"></i><span></span></button>
+            <button id="late"><i data-lucide="sunset"></i><span></span></button>
+          </div>
+          <div class="modes">
+            <button id="people" aria-pressed="true"><i data-lucide="person-standing"></i>People</button>
+            <button id="scenery" aria-pressed="false"><i data-lucide="mountain"></i>Scenery</button>
+          </div>
+          <div id="lightDetail"></div>
+          <button id="reverse">Swap sides</button>
         </div>
       </header>
       <nav>
-        <button id="north" class="glass" aria-label="Reset north">
-          <svg viewBox="0 0 24 24">
-            <path fill="#ff765b" d="M12 0 5 12h14z" />
-            <path fill="currentColor" d="M12 24 5 12h14z" />
-          </svg>
-        </button>
-        <button id="tilt" class="glass" aria-label="Reset 3D tilt">3D</button>
+        <button id="tilt" class="glass" aria-label="Reset 3D tilt"><i data-lucide="mountain"></i></button>
         <button class="glass" id="theme" aria-label="Switch theme">
-          <i data-lucide="sun-moon"></i>
+          <i data-lucide="layers"></i>
         </button>
         <button class="glass" id="gps" aria-label="Use my location">
-          <i data-lucide="locate-fixed"></i>
+          <i data-lucide="locate"></i>
         </button>
         <button id="full" class="glass" aria-label="Full map">
-          <i data-lucide="maximize"></i>
+          <i data-lucide="scan"></i>
         </button>
         <div class="glass zoom">
           <button id="plus" aria-label="Zoom in">+</button
@@ -66,8 +79,8 @@
       <section id="tray">
         <button id="handle" aria-label="Toggle locations"></button>
         <div id="tools">
-          <button id="filterButton" aria-haspopup="dialog"><span id="filterLabel">Places</span><i data-lucide="chevron-down"></i></button>
-          <button id="preview"><i data-lucide="aperture"></i>Frame shot</button>
+          <button id="filterButton" aria-haspopup="dialog"><i data-lucide="sliders-horizontal"></i><span id="filterLabel">Places</span><i data-lucide="chevron-down"></i></button>
+          <button id="preview"><i data-lucide="camera"></i>Frame shot</button>
           <a id="directions" target="_blank" rel="noreferrer" aria-label="Directions"><i data-lucide="navigation"></i></a>
         </div>
         <span id="status" role="status"></span>
@@ -96,7 +109,7 @@
         <select id="radius" class="glass" aria-label="Search radius">
            <option value="500">500 m</option><option value="1500" selected>1.5 km</option><option value="3000">3 km</option>
         </select></div>
-        <strong id="place"></strong><div class="rangeRow"><span id="shade"></span><div id="side"></div></div>
+        <strong id="place"></strong><div class="rangeRow"><span id="shade"></span></div>
         <div id="forecast"></div>
       </dialog>
       <section id="studio" hidden aria-label="Frame shot">
@@ -109,7 +122,7 @@
             stroke-width="3"
             stroke-dasharray="6 5"
           />
-          <path id="sunRay" stroke="#ffd25a" stroke-width="3" />
+          <path id="sunRay" stroke="#ffa16d" stroke-width="3" />
         </svg>
         <div class="studio-top">
           <button id="back" class="glass" aria-label="Back to places">
@@ -164,6 +177,18 @@
           <button id="use"><i data-lucide="check"></i>Use this angle</button>
         </div>
       </section>
+      <dialog id="references" aria-labelledby="refTitle">
+        <div class="heading"><strong id="refTitle"></strong><button id="refClose" aria-label="Close angles"><i data-lucide="x"></i></button></div>
+        <div class="shotStage">
+          <button id="shotPhoto" aria-pressed="true"><svg id="refLines" viewBox="0 0 800 450" aria-hidden="true"></svg></button>
+          <button id="otherAngle" aria-label="Next composition"><span id="ideaNumber"></span><i data-lucide="chevron-right"></i></button>
+        </div>
+        <div id="shotTabs"></div>
+        <div id="placement"></div>
+        <strong id="angleCue"></strong>
+        <div id="angleLight"></div>
+        <button id="seeGuide">Open shot guide<i data-lucide="chevron-right"></i></button>
+      </dialog>
       <dialog id="detail">
         <div class="heading">
           <strong id="photoTitle"></strong
@@ -189,6 +214,6 @@
         </div>
       </dialog>
     </main>
-    <iframe id="guide" title="Content Guide" src="guide/index.html?v=6"></iframe>
+    <iframe id="guide" title="Content Guide" src="guide/index.html?v=10"></iframe>
   </body>
 </html>

@@ -14,7 +14,7 @@ window.addEventListener('message',async e=>{
  if(e.data?.type==='ready'){
   if(installOffer)send({type:'installable'})
   const url=new URL(location.href)
-  if(url.searchParams.has('scene'))send({type:'select',id:Number(url.searchParams.get('scene'))})
+  if(url.searchParams.has('scene'))send({type:'select',id:Number(url.searchParams.get('scene')),mode:url.searchParams.get('mode')})
  }
  if(e.data?.type==='install'&&installOffer){
   await installOffer.prompt()

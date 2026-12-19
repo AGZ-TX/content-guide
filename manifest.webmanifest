@@ -1,6 +1,6 @@
 {
  "name":"Content Guide","short_name":"Content Guide","id":"./","start_url":"./","scope":"./","display":"standalone",
- "background_color":"#101110","theme_color":"#101110","description":"Visual shot lists, light and location scouting for lifestyle videos.",
+ "background_color":"#000000","theme_color":"#000000","description":"Visual shot lists, light and location scouting for lifestyle videos.",
  "icons":[{"src":"icon192.png","sizes":"192x192","type":"image/png"},{"src":"icon512.png","sizes":"512x512","type":"image/png"},{"src":"icon512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}],
  "shortcuts":[{"name":"Portland","url":"./?scene=16"},{"name":"El Paso","url":"./?scene=1"},{"name":"Gyms","url":"./?scene=20"}]
 }

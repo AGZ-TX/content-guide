@@ -1,11 +1,19 @@
-# Viewfinder
+# Content Guide
 
-A phone field guide for planning a lifestyle vlog. Open index.html in a browser or use GitHub Pages. The examples are original AI-generated stills. Play cut runs a timed storyboard. The motion and framing comparisons are simulated. Checklist state stays in local storage.
+**Ref** shows four examples for a situation. A is a speaking or reaction shot, B shows action, C isolates a detail and Wide establishes the place. The groupings are teaching suggestions. A set can draw from several videos. Tap a timestamp for the original sequence. **Shot ideas** shows graded illustrations. **More shots** gives an alternate set of real frames for some situations.
 
-For agents, read scenes in app.js as arrays of scene name followed by voice, action, detail and establishing shots. The first two fields in each shot are the label and filming cue. Coordinates are guide marks on an 800 by 450 frame. Adapt the sequence to the actual story. The A, B and C labels are shorthand used in this guide.
+**Montage** opens a sequence for that situation. Tap its name to browse all 45. Each sequence uses selected frames in source order. Cuts may be omitted. The angle numbers suggest how to shoot your version, and matching numbers mean you can keep the same camera position. Play cut simulates timing. Use List to track shots per scene or montage.
 
-The 38 scene sets include 152 frames. Additional scene arrays and the matching per-shot light suggestions live in places.js. All reference sheets have Aesthetic.cube baked in once at full strength, with sRGB display encoding converted to gamma 2.4 and back for the web. Do not grade these assets again. Exposure errors and motion in the comparison panel are deliberately simulated on top.
+## Frame sources
 
-The Portland and El Paso sets are visual scouting ideas. Locations are illustrative and landmarks can differ from reality. Check the actual camera position, current access and light before travel. The camera reference is Sony a7C II with G Master lenses and quarter-strength Black Pearlescent diffusion. The generated images simulate this combination.
+The 64 individual studies and 306 montage thumbnails are reduced reference frames from 15 Daniel Dalen videos. Source IDs and timestamps live in frames.js and montages.js. These frames retain his original grading. The framing marks, shooting advice, lighting suggestions and edit pacing are our own interpretations. The creator retains rights to the underlying footage. Use these studies for planning and film your own material.
+
+The 41 illustrated scene sheets in assets are AI-generated examples graded once with Aesthetic.cube. The intended camera look is a Sony a7C II with G Master lenses and quarter-strength Black Pearlescent diffusion. The PC, laptop and gaming sheets used actual desk scenes as visual inputs. Gaming is an adaptation. Exposure and shake in the comparison examples are simulated.
+
+## Agent notes
+
+Use places.js for the situation index. For a scene s, slots 0–3 are alternatives and slots 4–7 are Ref, in A, B, C, Wide order. scenes[s][i+1] contains the label, cue and coordinates on an 800 × 450 preview. light[s][i] holds lighting advice. sources[s][i] is a numeric study ID, a string montage beat ID or null for an illustration. reelFor(s) selects a montage. Each beat stores an ID, source time in seconds, role, suggested camera setup number and instruction. Keep the beat order in sync with the horizontal WebP sheet in reels.
+
+Scouting points identify starting areas. A reference illustrates a composition you can try locally. Check access and sightlines before travel.
 
 Location context came from Travel Portland’s [bridges](https://www.travelportland.com/attractions/portland-bridges/), [Wildwood](https://www.travelportland.com/experience-the-real-wildwood-in-portland/) and [Pittock](https://www.travelportland.com/culture/pittock-mansion/) guides and Visit El Paso’s [Scenic Drive](https://visitelpaso.com/places/scenic-drive), [plaza](https://visitelpaso.com/places/san-jacinto-plaza), [streetcar](https://visitelpaso.com/plan-your-trip/transportation/el-paso-streetcar) and [Mission Trail](https://visitelpaso.com/places/historic-mission-trail) listings.

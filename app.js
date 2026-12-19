@@ -1,18 +1,20 @@
+import {technique,diagram} from './guide/composition.js';
+import {scenes,light as lightingTips,roles,paint,source,firstRef} from './guide/places.js';
 import { crowd } from "./guide/crowds.js";
 import spots from "./guide/spots.json";
 import { createElement } from "lucide";
 
 import { VectorTile } from "@mapbox/vector-tile";
 import { PbfReader } from "pbf";
-import { getPosition } from "suncalc";
+import {compass,planLight,relativeBearing} from "./sunlight.mjs";
+import { getTimes,getPosition } from "suncalc";
 import tz from "tz-lookup";
 import { DateTime } from "luxon";
 import GL from "maplibre-gl";
 import { styleFor, peakImage, seasonal, THEMES, landColor } from "./terrain.js";
 import {
   createIcons,
-  Aperture,
-  ChevronLeft, ChevronDown,
+  ChevronLeft, ChevronDown, SlidersHorizontal,
   ChevronRight,
   Images,
   Layers,
@@ -35,7 +37,7 @@ import {
   SunMoon,
   Sunrise,
   Mountain,
-  LocateFixed,
+  Locate,
   Maximize,
   Minimize,
   Scan,
@@ -46,8 +48,7 @@ const $ = (id) => document.getElementById(id),
   dialog = document.querySelector("dialog");
 createIcons({
   icons: {
-    Aperture,
-    ChevronLeft, ChevronDown,
+    ChevronLeft, ChevronDown, SlidersHorizontal,
     ChevronRight,
     Images,
     Layers,
@@ -70,7 +71,7 @@ createIcons({
     SunMoon,
     Sunrise,
     Mountain,
-    LocateFixed,
+    Locate,
     Maximize,
     Minimize,
     Scan,
@@ -106,8 +107,8 @@ const padding = () => ({
   top: innerHeight < 640 ? 70 : 116,
   bottom: document.body.classList.contains("full")
     ? 40
-    : Math.min(270, innerHeight * 0.35),
-  left: 0,
+    : Math.min(240, innerHeight * 0.33),
+  left: innerHeight <= 500 && innerWidth >= 540 ? 285 : 0,
   right: 0,
 });
 let origin,
@@ -178,14 +179,104 @@ async function height(p, z = 13) {
   const [r, g, b] = ctx.getImageData(x & 255, y & 255, 1, 1).data;
   return r * 256 + g + b / 256 - 32768;
 }
+let liveTime=true, sceneMode="people", sunSide=1, lightPlan, minutes;
+function setNow(){
+  const here=DateTime.now().setZone(zone);
+  $("date").value=here.toISODate();
+  $("time").value=here.toFormat("HH:mm");
+}
+function closeClock(){
+  $("clock").hidden=true;
+  $("lightTile").setAttribute("aria-expanded","false");
+}
+$("lightTile").onclick=()=>{
+  if(!$("clock").hidden)return closeClock();
+  $("clock").hidden=false;
+  $("lightTile").setAttribute("aria-expanded","true");
+};
+document.addEventListener('pointerdown',e=>{
+  if(!e.target.closest("header"))closeClock();
+},true);
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape"&&!$("clock").hidden){closeClock();$("lightTile").focus()}
+});
+function updateNow(){
+  if(!picked||framing||!liveTime||document.hidden||$("guide").hidden===false)return;
+  setNow();
+  choose(picked);
+}
+setInterval(updateNow,60000);
+document.addEventListener("visibilitychange",updateNow);
+$("now").onclick=()=>{liveTime=true;updateNow();closeClock()};
+for(const id of ["people","scenery"])$(id).onclick=()=>{
+  sceneMode=id;
+  aim=null;setPreview();renderLight();
+};
+$("reverse").onclick=()=>{
+  sunSide*=-1;aim=null;setPreview();renderLight();closeClock();
+};
+$("cameraCompass").onclick=()=>{
+  if(!solar)return;
+  const camera=lightPlan.camera;
+  const aligned=camera!=null&&Math.abs(relativeBearing(camera,map.getBearing()))<2;
+  focusOn(solar.p,{bearing:aligned?0:camera??0});
+};
+function refreshSun(){
+  if(!solar||framing)return;
+  const {a,h,p,blocked}=solar;
+  const date=DateTime.fromJSDate(solar.date,{zone});
+  const plan=lightPlan=planLight(solar,sceneMode,sunSide,aim?.a);
+  const today=date.hasSame(DateTime.now().setZone(zone),"day");
+  $("localTime").textContent=date.toFormat(today?"h:mm a":"MMM d · h:mm a");
+  $("tip").textContent=plan.cue;
+  $("lightIcon").replaceChildren(symbol(h<=0?Moon:blocked?CloudSun:h<15?Sunset:Sun));
+  const times=getTimes(date.set({hour:12}).toJSDate(),p.lat,p.lng,0,date.set({hour:12}).offset);
+  for(const [id,start,end] of [["early",times.sunrise,times.goldenHourEnd],["late",times.goldenHour,times.sunset]]){
+    const b=$(id);
+    b.hidden=!(start&&end);
+    if(b.hidden)continue;
+    const t=DateTime.fromMillis((+start + +end)/2,{zone});
+    b.querySelector("span").textContent=t.toFormat("h:mm a");
+    b.ariaLabel=(id==="early"?"Morning":"Evening")+" golden hour "+t.toFormat("h:mm a");
+    b.onclick=()=>{liveTime=false;$("date").value=t.toISODate();$("time").value=t.toFormat("HH:mm");choose(picked);closeClock()};
+  }
+  for(const id of ["people","scenery"])$(id).setAttribute("aria-pressed",id===sceneMode);
+  $("now").setAttribute("aria-pressed",liveTime);
+  $("reverse").hidden=h<=0||blocked;
+  const detail=[plan.title];
+  if(h>0)detail.push("Sun "+compass(a));
+  if(sceneMode==="people"&&plan.camera!=null&&h>0&&!blocked)
+    detail.push(h>=45?"Face the bright edge of shade":"Subject faces "+compass(plan.camera+180));
+  $("lightDetail").textContent=detail.join(" · ");
+  $("cameraCompass").hidden=false;
+  $("compassLabel").hidden=false;
+  $("compassLabel").querySelector("span").textContent=plan.camera==null?"North":compass(plan.camera);
+  $("sunMark").hidden=h<=0;
+  $("sunMark").classList.toggle("muted",!!blocked);
+  drawCompass();
+}
+// The dial is map-relative. Turning the map never changes the selected bearing.
+function drawCompass(){
+  if(!solar||framing||!lightPlan)return;
+  const rotation=map.getBearing(), camera=lightPlan.camera;
+  const angle=relativeBearing(camera??0,rotation);
+  const aligned=camera!=null&&Math.abs(angle)<2;
+  $("cameraCompass").ariaLabel=camera==null?"Reset north":
+    "Camera "+compass(camera)+(aligned?", reset north":", align map");
+  $("needle").style.transform="rotate("+angle+"deg)";
+  $("needle").classList.toggle("neutral",camera==null);
+  $("cameraCompass").classList.toggle("unlit",camera==null);
+  for(const [id,bearing] of [["northMark",0],["sunMark",solar.a]]){
+    const turn=relativeBearing(bearing,rotation);
+    $(id).style.transform="translate(-50%,-50%) rotate("+turn+"deg) translateY(-28px) rotate("+(-turn)+"deg)";
+  }
+  $("northMark").hidden=camera!=null||solar.h<=0||Math.abs(relativeBearing(solar.a,0))<32;
+}
+
 function renderLight() {
   if (!solar) return;
-  const { p, a, h, date } = solar,
-    end = offset(
-      p,
-      a,
-      framing && aim ? aim.d * 0.52 : +$("radius").value * 0.42,
-    );
+  const { p, a, h, date } = solar;
+  refreshSun();
   if (!ready) return;
   const data = { type: "FeatureCollection", features: [] };
   function add(points, kind) {
@@ -203,7 +294,7 @@ function renderLight() {
       "radius",
     );
   if (!framing && aim) add([p, aim.p], "aim");
-  if (!framing && h > 0) add([p, end], "ray");
+
   map.getSource("scout").setData(data);
   const colors = seasonal(THEMES[theme], { date, lat: p.lat, theme });
   map.setPaintProperty("land", "fill-color", landColor(colors));
@@ -254,7 +345,7 @@ function setup() {
       type: "geojson",
       data: { type: "FeatureCollection", features: [] },
     });
-    for (const kind of ["radius", "ray", "aim"])
+    for (const kind of ["radius", "aim"])
       map.addLayer({
         id: kind,
         type: "line",
@@ -263,8 +354,7 @@ function setup() {
         paint:
           kind === "aim"
             ? { "line-width": 4, "line-color": "#48dacc" }
-            : kind === "ray"
-              ? { "line-width": 4, "line-color": "#fb8c25" }
+
               : {
                   "line-dasharray": [5, 5],
                   "line-width": 1.5,
@@ -276,10 +366,7 @@ function setup() {
     renderLight();
   });
   map.on("move", spacePins);
-  map.on("rotate", () => {
-    $("north").firstElementChild.style.transform =
-      "rotate(" + -map.getBearing() + "deg)";
-  });
+  map.on("rotate",drawCompass);
   map.on("moveend", () => {
     $("center").hidden =
       latLng(map.getCenter()).distanceTo(origin) < 60 ||
@@ -324,8 +411,6 @@ try {
   );
   foldCredits();
   setup();
-  $("north").firstElementChild.style.transform =
-    "rotate(" + -map.getBearing() + "deg)";
 } catch (err) {
   $("map").replaceChildren();
   throw err;
@@ -356,7 +441,13 @@ async function choose(item) {
     zone,
   });
   if (!date.isValid || date.toFormat("HH:mm") !== $("time").value) {
-    $("shade").textContent = "Invalid local time";
+    if(framing){$("when").textContent="Invalid time";$("use").disabled=true;return;}
+    $("tip").textContent = "Invalid local time";
+    $("cameraCompass").hidden=true;
+    $("lightDetail").textContent="Choose another time";
+    $("localTime").textContent="";
+    $("early").hidden=$("late").hidden=$("reverse").hidden=true;
+    solar=null;
     return;
   }
   for(const row of places){
@@ -367,7 +458,7 @@ async function choose(item) {
   }
   const score=crowd(item.sceneId,item.category,date.weekday,date.hour)
   $("forecast").textContent='Estimated foot traffic · '+score.label+' '+score.stars
-  $("scrub").value = date.hour * 60 + date.minute;
+  minutes = date.hour * 60 + date.minute;
   const { azimuth: a, altitude: h } = getPosition(
     date.toJSDate(),
     p.lat,
@@ -378,23 +469,8 @@ async function choose(item) {
   $("place").textContent = item.name;
   $("directions").href =
     "https://www.google.com/maps/dir/?api=1&destination=" + p.lat + "," + p.lng;
-  $("side").replaceChildren();
-  if (h > 0) {
-    const side = el("button", "Side light");
-    side.prepend(symbol("sun"));
-    let turn = 1;
-    side.onclick = () => {
-      $("filtersPanel").close();
-      aim = null;
-      setPreview();
-      renderLight();
-      focusOn(p, { bearing: a + 90 * turn });
-      turn *= -1;
-    };
-    $("side").append(side);
-  }
   renderLight();
-  if (framing) syncTime();
+  if (framing) {syncTime();if(aim)$("use").disabled=false;}
   $("shade").textContent = h <= 0 ? "Night" : h < 10 ? "Low sun" : "Daylight";
   const ds = [50, 100, 200, 400, 800, 1600, 3200];
   const [base, ...samples] = await Promise.all([
@@ -408,6 +484,8 @@ async function choose(item) {
       (v, i) => v !== null && v > base + 1.6 + ds[i] * Math.tan(h * rad),
     );
   if (blocked && h > 0) $("shade").textContent = "Possible shade";
+  solar.blocked=blocked;
+  refreshSun();
   if (framing) syncTime(blocked);
 }
 const categories = {
@@ -490,6 +568,7 @@ async function scout(p, sceneId = null) {
     $("status").textContent = "Choose a point between 80° S and 80° N";
     return;
   }
+  closeClock();
   if (framing) exitShot(false);
   const current = ++run,
     r = +$("radius").value;
@@ -500,10 +579,7 @@ async function scout(p, sceneId = null) {
   markers = [];
   $("zone").textContent = zone.replaceAll("_", " ");
   $("coords").value = p.lat.toFixed(4) + ", " + p.lng.toFixed(4);
-  if (!$("date").value) {
-    $("date").value = DateTime.now().setZone(zone).toISODate();
-    $("time").value = "16:00";
-  }
+  if (liveTime) setNow();
   const zoom=spot ? 14.7 : 15.1 + Math.log2(1500 / r)
   const far=current===1 || map.getCenter().distanceTo(p)>10000
   if(far) {
@@ -617,7 +693,15 @@ function renderPlaces(rows,failed,current,curated) {
     const background = curated ? el("div","","aerial") : aerial(row.p,17);
     if(curated){
       background.replaceChildren();
-      background.style.background = "url(guide/assets/"+row.sceneId+".webp?grade=2) 99% 99% / 202% 202%";
+      const spot=spots[row.sceneId];
+      if(spot.photo){
+        const img=el("img");
+        img.alt=spot.name+" area";
+        img.style.cssText="width:100%;height:100%;object-fit:cover;inset:0";
+        img.onerror=()=>background.replaceWith(aerial(row.p,17));
+        img.src=spot.photo;
+        background.append(img,el("span","Area"));
+      }else background.append(aerial(row.p,17));
       sub.hidden = true;
     }
     const info=el("div","","info"),foot=el("div","","traffic")
@@ -626,7 +710,23 @@ function renderPlaces(rows,failed,current,curated) {
     foot.append(row.rating,row.level)
     info.append(name,sub,foot)
     btn.append(background,num,info);
-    $("list").append(btn);
+    const tile=el("article","","placeTile");
+    const strip=el("div","","shotStrip");
+    const scene=row.sceneId??matchScene(row);
+    btn.className="placeSelect";
+    for(const i of [4,5,6,7]){
+      const thumb=el("button");
+      thumb.ariaLabel=roles[i-firstRef]+" reference for "+row.name;
+      thumb.append(el("span",["A","B","C","Wide"][i-firstRef]));
+      shotImage(thumb,scene,i);
+      thumb.onclick=()=>{
+        if(picked!==row)btn.click();
+        showReference(row,scene,i);
+      };
+      strip.append(thumb);
+    }
+    tile.append(btn,strip);
+    $("list").append(tile);
     const pinNode = (row.pin = document.createElement("button"));
     pinNode.className = "pin";
     pinNode.textContent = i + 1;
@@ -645,7 +745,7 @@ function renderPlaces(rows,failed,current,curated) {
       choose(row);
       focusOn(row.p);
       $("list").scrollTo({
-        left: btn.offsetLeft - 16,
+        left: tile.offsetLeft - 14,
         behavior: duration ? "smooth" : "instant",
       });
     };
@@ -704,17 +804,12 @@ $("center").onclick = () => {
 $("radius").onchange = () => { $("filtersPanel").close(); scout(origin); };
 $("filterButton").onclick=()=>$("filtersPanel").showModal();
 $("filterClose").onclick=()=>$("filtersPanel").close();
-$("date").onchange = $("time").onchange = () => choose(picked);
-$("scrub").oninput = (e) => {
-  const n = +e.target.value;
-  $("time").value = [Math.floor(n / 60), n % 60]
-    .map((x) => String(x).padStart(2, "0"))
-    .join(":");
+$("date").onchange = $("time").onchange = () => {
+  liveTime=false;
   choose(picked);
 };
 $("plus").onclick = () => map.zoomIn();
 $("minus").onclick = () => map.zoomOut();
-$("north").onclick = () => map.easeTo({ bearing: 0, duration });
 $("tilt").onclick = () => {
   map.stop()
   map.easeTo({pitch:50,duration})
@@ -722,7 +817,7 @@ $("tilt").onclick = () => {
 $("theme").onclick = () => {
   theme = theme === "dark" ? "light" : "dark";
   try { localStorage.setItem("cg-map-theme",theme); } catch {}
-  const style = styleFor(theme, origin.lat, solar.date);
+  const style = styleFor(theme, origin.lat, solar?.date||new Date());
   if (!ready) return;
   for (const layer of style.layers) {
     for (const [key, value] of Object.entries(layer.paint || {})) {
@@ -1098,7 +1193,7 @@ function label(t) {
 }
 function setPreview() {
   $("preview").replaceChildren(
-    symbol(aim ? iconFor[aim.type] : Aperture),
+    symbol(aim ? iconFor[aim.type] : Camera),
     el("span", label(aim)),
   );
 }
@@ -1231,7 +1326,7 @@ function daylightTrack(p) {
 }
 function syncTime(shade = false) {
   if (!framing || !solar) return;
-  $("timeline").value = $("scrub").value;
+  $("timeline").value = minutes;
   $("when").textContent = DateTime.fromJSDate(solar.date, { zone }).toFormat(
     "h:mm a",
   );
@@ -1253,8 +1348,10 @@ function syncTime(shade = false) {
   $("studio").classList.toggle("night", night);
 }
 function setTime(mins) {
-  $("scrub").value = Math.max(0, Math.min(1439, mins));
-  $("scrub").dispatchEvent(new Event("input"));
+  liveTime=false;
+  const n=Math.max(0,Math.min(1439,mins));
+  $("time").value=[Math.floor(n/60),n%60].map(x=>String(x).padStart(2,"0")).join(":");
+  choose(picked);
 }
 $("timeline").oninput = (e) => setTime(+e.target.value);
 $("earlier").onclick = () => setTime(+$("timeline").value - 60);
@@ -1361,7 +1458,7 @@ function exitShot(commit) {
   if (!commit) aim = previous.aim;
   for (const dot of [locationDot, destinationDot, lightDot]) dot.remove();
   applyStyle();
-  if (!commit) setTime(previous.time);
+  if (!commit) {setTime(previous.time);liveTime=previous.liveTime;}
   setPreview();
   renderLight();
   if (commit && aim) {
@@ -1418,7 +1515,7 @@ async function inspect(row) {
     bearing: map.getBearing(),
     zoom: map.getZoom(),
     center: map.getCenter(),
-    time: +$("scrub").value,
+    liveTime, time: minutes,
   };
   const id = ++inspection,
     p = row.p;
@@ -1548,20 +1645,95 @@ async function inspect(row) {
 const guide=$("guide");
 function matchScene(row) {
   if (row.kind==='fitness_station') return 20;
-  if (row.kind==='books'||row.kind==='bookshop') return 9;
+  if (row.kind==='books'||row.kind==='bookshop') return 41;
   if (row.kind==='beach') return 10;
-  if (row.kind==='museum') return 8;
+  if (['museum','gallery','arts_centre','arts_center'].includes(row.kind)) return 28;
+  if (['artwork','mural'].includes(row.kind)) return 28;
+  if (['church','cathedral','place_of_worship','chapel'].includes(row.kind)) return 35;
+  if (row.kind==='library') return 41;
+  if (row.kind==='pier'||row.kind==='marina') return 24;
+  if (row.kind==='garden'||row.kind==='nature_reserve') return row.p.lat>40?25:36;
   if (row.kind==='hotel') return 7;
+  if (row.kind==='tram_stop') return 33;
+  if (row.kind==='marketplace') return 9;
+  if (row.kind==='fountain') return 32;
+  if (row.kind==='mountain_peak'||row.kind==='peak') return 1;
+  if (row.kind==='track'||row.kind==='pitch') return 24;
+  if (row.kind==='bar'||row.kind==='pub') return 12;
   if (row.category==='Views') return row.p.lat>40 ? 29 : 31;
-  return {Coffee:0,Shopping:9,Fitness:5,Transit:3,Food:26,Art:28,Culture:19,
-    Design:34,Water:15,Parks:17}[row.category];
+  return {Coffee:0,Shopping:9,Fitness:5,Transit:3,Food:46,Art:28,Culture:19,
+    Design:34,Water:15,Parks:36}[row.category]??45;
 }
-function openGuide(id) {
+function shotImage(node,scene,i){
+  paint(node,scene,i,'guide/')
+}
+$("refClose").onclick=()=>$("references").close();
+// Adjacent visual studies offer another composition without moving the map pin.
+const related={
+  0:[26,30,39,46],1:[31,13,47],3:[44,33,27],5:[23,22,20],7:[39,44,30],9:[45,26,28],10:[15,24],
+  12:[19,31,45],15:[24,16],16:[24,34,36],17:[47,24],19:[45,12],20:[17,5],
+  24:[47,16],25:[11,36],26:[0,41,30],27:[33,3,24],28:[45,19,9],29:[31,13],30:[39,38,0],
+  31:[1,29],32:[36,19],33:[3,27,19],34:[8,35,42],35:[28,34],36:[25,13],37:[26,0,46],
+  41:[30,38],45:[19,28],46:[0,37]
+};
+function showReference(row,scene,index){
+  const ideas=[scene,...(related[scene]||[])];
+  let current=0;
+  function step(delta){
+    current=(current+delta+ideas.length)%ideas.length;
+    scene=ideas[current];
+    display(index);
+  }
+  $("otherAngle").hidden=ideas.length<2;
+  $("otherAngle").onclick=()=>step(1);
+  let start,swiped=false;
+  $("shotPhoto").onclick=()=>{
+    if(swiped){swiped=false;return}
+    const on=$("shotPhoto").getAttribute("aria-pressed")==="true";
+    $("shotPhoto").setAttribute("aria-pressed",!on);
+  };
+  $("shotPhoto").ontouchstart=e=>{swiped=false;start=e.touches[0].clientX};
+  $("shotPhoto").ontouchend=e=>{
+    const delta=e.changedTouches[0].clientX-start;
+    if(Math.abs(delta)>44){swiped=true;step(delta<0?1:-1)}
+  };
+  const tabs=$("shotTabs");
+  tabs.replaceChildren();
+  function display(i){
+    index=i;
+    $("refTitle").textContent="Style reference · "+scenes[scene][0];
+    $("ideaNumber").textContent=(current+1)+" / "+ideas.length;
+    const [name,cue]=scenes[scene][i+1];
+    shotImage($("shotPhoto"),scene,i);
+    const placement=roles[i-firstRef];
+    const frame=source(scene,i)
+    $("placement").textContent=technique(scene,i)+" · Daniel Dalen "+frame.stamp
+    $("refLines").innerHTML=diagram(scene,i);
+    $("shotPhoto").ariaLabel="Toggle guides · "+placement+" · "+name+" · "+cue;
+    $("angleCue").textContent=cue;
+    $("angleLight").textContent=lightingTips[scene][i];
+    Array.from(tabs.children).forEach(btn=>btn.setAttribute("aria-pressed",i===Number(btn.dataset.slot)));
+    $("seeGuide").onclick=()=>{
+      $("references").close();
+      openGuide(scene,i);
+    };
+  }
+  [4,5,6,7].forEach(i=>{
+    const b=el("button",roles[i-firstRef]);
+    b.dataset.slot=i;
+    b.onclick=()=>display(i);
+    tabs.append(b);
+  });
+  display(index);
+  $("references").showModal();
+}
+function openGuide(id,shot) {
   guide.hidden=false;
   if(history.state?.map)history.back();
   document.querySelector('main').inert=true;
-  const match=picked?.category ? {name:picked.name,lat:picked.p.lat,lng:picked.p.lng,category:picked.category} : null;
-  guide.contentWindow.postMessage({type:'select',id:match?matchScene(picked):id,match,day:$('date').value,hour:$('time').value},location.origin);
+  const match=picked?.category ? {name:picked.name,lat:picked.p.lat,lng:picked.p.lng,category:picked.category,zone}
+    : shot!=null&&picked?.sceneId!=null&&picked.sceneId!==id ? {...spots[picked.sceneId],sourceScene:picked.sceneId,zone}:null;
+  guide.contentWindow.postMessage({type:'select',id:shot==null&&picked?.category?matchScene(picked):id,shot,match,day:liveTime?null:$('date').value,hour:liveTime?null:$('time').value},location.origin);
   guide.focus();
 }
 $("guideButton").onclick=()=>openGuide(guideId);
@@ -1575,6 +1747,7 @@ window.showMap=(id)=>{
   guide.hidden=true;
   document.querySelector('main').inert=false;
   panels(false);
+  if(liveTime&&picked){setNow();choose(picked)}
   if(spots[id] && (guideId!==id||filter!=="Shots")) scout(latLng(spots[id]),id);
   else if(!origin) scout(initial,16);
   else if (spots[id]) focusOn(latLng(spots[id]),{zoom:14.7});

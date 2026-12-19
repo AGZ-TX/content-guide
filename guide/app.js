@@ -266,6 +266,7 @@ $('comparisons').ontoggle=()=>{
  $('pair').replaceChildren()
  if($('comparisons').open)lessons.forEach((_,i)=>compare(i))
 }
+if($('comparisons').open)$('comparisons').ontoggle()
 const zoom=document.createElement('dialog')
 zoom.id='zoom'
 zoom.setAttribute('aria-label','Enlarged shot')

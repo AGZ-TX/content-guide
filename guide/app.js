@@ -250,7 +250,11 @@ window.addEventListener('message',e=>{
   case 'uncached': $('storage').textContent='Offline download unavailable';break
   case 'installable': $('install').hidden=false;break
   case 'installed': $('install').hidden=true;break
-  case 'failed': $('mapTop').textContent='Retry map';break
+  case 'failed':
+   $('mapTop').textContent='Retry 3D'
+   $('onMap').textContent='Retry 3D'
+   $('storage').textContent='3D map unavailable'
+   break
  }
 })
 $('install').onclick=()=>parent.postMessage({type:'install'},location.origin)

@@ -358,8 +358,7 @@ output {
   color: var(--bg);
   border-radius: 30px;
 }
-.maplibregl-ctrl-bottom-right,
-.leaflet-bottom {
+.maplibregl-ctrl-bottom-right {
   z-index: 450 !important;
 }
 @media (max-width: 650px) {
@@ -1183,5 +1182,5 @@ output {
 #switch{display:flex;gap:6px}
 #switch button{font:15px Tight;padding:0 13px;border-radius:24px;min-height:43px}
 #guideButton{color:var(--gold)}
-.leaflet-control-attribution{font-size:10px!important}
+
 #bar:has(#radius[hidden]) #status{margin:0;padding:8px 13px}

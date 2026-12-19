@@ -1,6 +1,6 @@
 import spots from "./guide/spots.json";
 import { createElement } from "lucide";
-import L from "leaflet";
+
 import { VectorTile } from "@mapbox/vector-tile";
 import { PbfReader } from "pbf";
 import { getPosition } from "suncalc";
@@ -77,17 +77,25 @@ createIcons({
     X,
   },
 });
-const project = (p, z) => L.CRS.EPSG3857.latLngToPoint(p, z);
+function latLng(lat,lng) {
+  return typeof lat==="object" ? GL.LngLat.convert(lat) : new GL.LngLat(lng,lat);
+}
+function project(p,z) {
+  const m=GL.MercatorCoordinate.fromLngLat(p),scale=2**z;
+  return {x:m.x*scale,y:m.y*scale};
+}
+function tile(p,z) {
+  const {x,y}=project(p,z);
+  return {x:Math.floor(x),y:Math.floor(y)};
+}
 let map,
-  flat,
   theme = "dark",
-  three = true,
   markers = [],
   solar,
   ready = false;
 let framing = false,
   skyView = true;
-const initial = L.latLng(spots[16]);
+const initial = latLng(spots[16]);
 const ll = (p) => [p.lng, p.lat];
 const duration = matchMedia("(prefers-reduced-motion: reduce)").matches
   ? 0
@@ -121,7 +129,7 @@ function offset(p, a, d) {
     Math.sin(lat) * Math.cos(t) +
       Math.cos(lat) * Math.sin(t) * Math.cos(a * rad),
   );
-  return L.latLng(
+  return latLng(
     y / rad,
     (lon +
       Math.atan2(
@@ -132,7 +140,7 @@ function offset(p, a, d) {
   );
 }
 async function height(p, z = 13) {
-  const { x, y } = project(p, z).floor(),
+  const { x, y } = tile(p, z+8),
     url =
       "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/" +
       z +
@@ -176,18 +184,6 @@ function renderLight() {
       a,
       framing && aim ? aim.d * 0.52 : +$("radius").value * 0.42,
     );
-  if (flat) {
-    flat.sun.clearLayers();
-    if (!framing && aim)
-      L.polyline([p, aim.p], { color: "#48dacc", interactive: false }).addTo(
-        flat.sun,
-      );
-    if (!framing && h > 0)
-      L.polyline([p, end], { color: "#f6c544", interactive: false }).addTo(
-        flat.sun,
-      );
-    return;
-  }
   if (!ready) return;
   const data = { type: "FeatureCollection", features: [] };
   function add(points, kind) {
@@ -225,7 +221,7 @@ function renderLight() {
   });
 }
 function spacePins() {
-  if (flat || !markers.length) return;
+  if (!markers.length) return;
   const visible = [];
   const selected = Math.max(0,places.indexOf(picked) + (guideId==null?1:0));
   const ordered = [
@@ -283,8 +279,8 @@ function setup() {
   });
   map.on("moveend", () => {
     $("center").hidden =
-      L.latLng(map.getCenter()).distanceTo(origin) < 60 ||
-      L.latLng(map.getCenter()).distanceTo(picked?.p || origin) < 20;
+      latLng(map.getCenter()).distanceTo(origin) < 60 ||
+      latLng(map.getCenter()).distanceTo(picked?.p || origin) < 20;
   });
   map.on("click", (e) => {
     if (framing || e.originalEvent.target.closest(".pin")) return;
@@ -296,13 +292,7 @@ function setup() {
       });
       return;
     }
-    scout(L.latLng(e.lngLat));
-  });
-  map.on("pitchend", () => {
-    three = map.getPitch() > 1;
-    $("tilt").textContent = three ? "2D" : "3D";
-    if (ready)
-      map.setLayoutProperty("bldg", "visibility", three ? "visible" : "none");
+    scout(latLng(e.lngLat));
   });
 }
 try {
@@ -313,6 +303,7 @@ try {
     zoom: 14.1,
     bearing: -18,
     pitch: 50,
+    minPitch: 10,
     maxPitch: 60,
     minZoom: 1,
     maxZoom: 19,
@@ -333,31 +324,14 @@ try {
   $("north").firstElementChild.style.transform =
     "rotate(" + -map.getBearing() + "deg)";
 } catch (err) {
-  console.warn("2D map", err);
   $("map").replaceChildren();
-  map = L.map("map", { zoomControl: false }).setView(initial, 14);
-  flat = { sun: L.layerGroup().addTo(map), base: L.layerGroup().addTo(map) };
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    attribution: '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a> · OpenFreeMap · Mapzen',
-  }).addTo(map);
-  for (const id of ["north", "tilt", "theme"]) $(id).hidden = true;
-  map.on("click", (e) => {
-    if (!framing) scout(e.latlng);
-  });
-  map.on("moveend", () => {
-    $("center").hidden = false;
-  });
+  throw err;
 }
 function focusOn(p, opts = {}) {
-  if (flat) map.setView(p,opts.zoom || map.getZoom(),{animate:false});
-  else map.easeTo({ center: ll(p), padding: padding(), duration, ...opts });
+  map.easeTo({ center: ll(p), padding: padding(), duration, ...opts });
 }
 function pin(p, el) {
-  const marker = flat
-    ? L.marker(p, {
-        icon: L.divIcon({ html: el, className: "marker", iconSize: [30, 30] }),
-      }).addTo(map)
-    : new GL.Marker({ element: el, opacityWhenCovered: "1" })
+  const marker = new GL.Marker({ element: el, opacityWhenCovered: "1" })
         .setLngLat(ll(p))
         .addTo(map);
   markers.push(marker);
@@ -394,7 +368,7 @@ async function choose(item) {
   $("directions").href =
     "https://www.google.com/maps/dir/?api=1&destination=" + p.lat + "," + p.lng;
   $("side").replaceChildren();
-  if (h > 0 && !flat) {
+  if (h > 0) {
     const side = el("button", "Side light");
     side.prepend(symbol("sun"));
     let turn = 1;
@@ -453,15 +427,10 @@ async function scout(p, sceneId = null) {
     $("date").value = DateTime.now().setZone(zone).toISODate();
     $("time").value = "16:00";
   }
-  if (flat) {
-    flat.base.clearLayers();
-    L.circle(p, { radius: r, interactive: false }).addTo(flat.base);
-    map.fitBounds(p.toBounds(r * 2));
-  } else
     focusOn(p, {
       zoom: 15.1 + Math.log2(1500 / r),
       duration:
-        current === 1 || L.latLng(map.getCenter()).distanceTo(p) > 10000
+        current === 1 || latLng(map.getCenter()).distanceTo(p) > 10000
           ? 0
           : duration,
     });
@@ -481,13 +450,12 @@ async function scout(p, sceneId = null) {
   $("list").replaceChildren();
   $("status").textContent = "Searching…";
   choose(start);
-  const bounds = p.toBounds(r * 2),
-    lo = project(bounds.getNorthWest(), 14).divideBy(256).floor(),
-    hi = project(bounds.getSouthEast(), 14).divideBy(256).floor();
+  const lo=tile(offset(p,315,r*Math.SQRT2),14),
+        hi=tile(offset(p,135,r*Math.SQRT2),14);
   const targets = (landmarks = []);
   if (spot) {
     const rows = Object.entries(spots).filter(([,v])=>v.city===spot.city)
-      .map(([key,v])=>({p:L.latLng(v),name:v.name,kind:"shot",sceneId:Number(key),d:p.distanceTo(L.latLng(v))}))
+      .map(([key,v])=>({p:latLng(v),name:v.name,kind:"shot",sceneId:Number(key),d:p.distanceTo(latLng(v))}))
       .sort((a,b)=>a.d-b.d);
     renderPlaces(rows, false, current, true);
   }
@@ -510,7 +478,7 @@ async function scout(p, sceneId = null) {
       const [x, y] = jobs.pop();
       try {
         const res = await fetchData(
-          L.Util.template(template, { z: 14, x: (x + 16384) % 16384, y }),
+          template.replace("{z}","14").replace("{x}",(x+16384)%16384).replace("{y}",y),
         );
         const tile = new VectorTile(
           new PbfReader(new Uint8Array(await res.arrayBuffer())),
@@ -532,7 +500,7 @@ async function scout(p, sceneId = null) {
               continue;
             const [lng, lat] = f.toGeoJSON(x, y, 14).geometry.coordinates;
             if (!Number.isFinite(lat)) continue;
-            const q = L.latLng(lat, lng),
+            const q = latLng(lat, lng),
               d = p.distanceTo(q);
             if (d <= r && d < (found.get(name)?.d ?? Infinity))
               found.set(name, { p: q, name, d, kind });
@@ -578,13 +546,13 @@ function renderPlaces(rows,failed,current,curated) {
     }
     btn.append(background, num, name, sub);
     $("list").append(btn);
-    const el = (row.pin = document.createElement("button"));
-    el.className = "pin";
-    el.textContent = i + 1;
-    el.ariaLabel = row.name;
-    for (const node of [btn, el]) node.style.setProperty("--accent", color);
-    pin(row.p, el);
-    btn.onclick = el.onclick = (e) => {
+    const pinNode = (row.pin = document.createElement("button"));
+    pinNode.className = "pin";
+    pinNode.textContent = i + 1;
+    pinNode.ariaLabel = row.name;
+    for (const node of [btn, pinNode]) node.style.setProperty("--accent", color);
+    pin(row.p, pinNode);
+    btn.onclick = pinNode.onclick = (e) => {
       e.stopPropagation();
       panels(false);
       if(curated) {
@@ -614,7 +582,7 @@ document.querySelector("form").onsubmit = async (e) => {
   $("submit").disabled = true;
   try {
     let p;
-    if (v.length === 2 && v.every(Number.isFinite)) p = L.latLng(v);
+    if (v.length === 2 && v.every(Number.isFinite)) p = latLng(v);
     else {
       const { results } = await (
         await fetchData(
@@ -623,7 +591,7 @@ document.querySelector("form").onsubmit = async (e) => {
         )
       ).json();
       if (!results?.length) throw Error();
-      p = L.latLng(results[0].latitude, results[0].longitude);
+      p = latLng(results[0].latitude, results[0].longitude);
     }
     if (Math.abs(p.lat) > 80 || Math.abs(p.lng) > 180) throw Error();
     if (dialog.open) {
@@ -639,7 +607,7 @@ document.querySelector("form").onsubmit = async (e) => {
 $("gps").onclick = () => {
   panels(false);
   navigator.geolocation.getCurrentPosition(
-    ({ coords: c }) => scout(L.latLng(c.latitude, c.longitude)),
+    ({ coords: c }) => scout(latLng(c.latitude, c.longitude)),
     () => {
       $("status").textContent = "Location unavailable";
     },
@@ -648,7 +616,7 @@ $("gps").onclick = () => {
 };
 $("center").onclick = () => {
   panels(false);
-  scout(L.latLng(map.getCenter()));
+  scout(latLng(map.getCenter()));
 };
 $("radius").onchange = () => scout(origin);
 $("date").onchange = $("time").onchange = () => choose(picked);
@@ -663,10 +631,8 @@ $("plus").onclick = () => map.zoomIn();
 $("minus").onclick = () => map.zoomOut();
 $("north").onclick = () => map.easeTo({ bearing: 0, duration });
 $("tilt").onclick = () => {
-  three = map.getPitch() <= 1;
-  map.stop();
-  map.setLayoutProperty("bldg", "visibility", three ? "visible" : "none");
-  map.easeTo({ center: map.getCenter(), pitch: three ? 50 : 0, duration });
+  map.stop()
+  map.easeTo({pitch:50,duration})
 };
 $("theme").onclick = () => {
   theme = theme === "dark" ? "light" : "dark";
@@ -691,8 +657,7 @@ function panels(full) {
   $("full").innerHTML = full
     ? '<svg viewBox="0 0 24 24" stroke="currentColor" fill="none"><path d="M3 9h6V3m6 0v6h6M3 15h6v6m6 0v-6h6"/></svg>'
     : '<svg viewBox="0 0 24 24" stroke="currentColor" fill="none"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></svg>';
-  if (!flat)
-    map.easeTo({ center: map.getCenter(), padding: padding(), duration });
+  map.easeTo({ center: map.getCenter(), padding: padding(), duration });
 }
 $("list").addEventListener(
   "wheel",
@@ -753,7 +718,7 @@ function el(tag, text, cls) {
 }
 function aerial(p, z) {
   const box = el("div", "", "aerial"),
-    pt = project(p, z).divideBy(256);
+    pt = project(p,z);
   const x = Math.floor(pt.x - 0.5),
     y = Math.floor(pt.y - 0.5);
   for (let i = 0; i < 2; i++)
@@ -906,7 +871,7 @@ function collect(tile, x, y, out) {
         }
         if (!inside) [lon, lat] = c[Math.floor(c.length / 2)];
       }
-      out.push({ name: label, type, top, p: L.latLng(lat, lon) });
+      out.push({ name: label, type, top, p: latLng(lat, lon) });
     }
   }
 }
@@ -1053,7 +1018,7 @@ function setPreview() {
   );
 }
 function applyStyle() {
-  if (flat || !ready) return;
+  if (!ready) return;
   const aerialOn = framing && skyView;
   if (aerialOn && !map.getSource("imagery")) {
     map.addSource("imagery", {
@@ -1094,17 +1059,6 @@ function applyStyle() {
 function marker(cls, icon) {
   const node = el("div", "", cls);
   node.append(symbol(icon));
-  if (flat) {
-    const m = L.marker(picked.p, {
-      icon: L.divIcon({
-        html: node,
-        className: "studio-pin",
-        iconSize: [0, 0],
-      }),
-      interactive: false,
-    }).addTo(map);
-    return { node, at: (p) => m.setLatLng(p), remove: () => m.remove() };
-  }
   const m = new GL.Marker({ element: node, opacityWhenCovered: "1" })
     .setLngLat(ll(picked.p))
     .addTo(map);
@@ -1114,7 +1068,7 @@ function marker(cls, icon) {
 function drawBeam() {
   if (!framing || !locationDot || !solar) return;
   const projectPoint = (q) =>
-    flat ? map.latLngToContainerPoint(q) : map.project(ll(q));
+    map.project(ll(q));
   const { x, y } = projectPoint(picked.p);
 
   if (aim && !destinationDot.node.hidden) {
@@ -1153,9 +1107,9 @@ function drawBeam() {
     $("sunRay").removeAttribute("d");
     return;
   }
-  const bearing = (solar.a - (flat ? 0 : map.getBearing())) * rad;
+  const bearing = (solar.a - (map.getBearing())) * rad;
   const dx = Math.sin(bearing),
-    dy = -Math.cos(bearing) * Math.cos((flat ? 0 : map.getPitch()) * rad);
+    dy = -Math.cos(bearing) * Math.cos((map.getPitch()) * rad);
   const size = Math.hypot(dx, dy);
   const length = Math.min(104, innerWidth * 0.235, innerHeight * 0.093);
   const u = x + (dx / size) * length,
@@ -1167,7 +1121,7 @@ function drawBeam() {
     "M" + [x + (dx / size) * 21, y + (dy / size) * 21] + " L" + [u, v],
   );
 }
-map.on(flat ? "move" : "render", drawBeam);
+map.on("render", drawBeam);
 // Colour the scrubber from local solar altitude, including seasonal daylight changes.
 function daylightTrack(p) {
   const day = DateTime.fromJSDate(solar.date, { zone }).startOf("day");
@@ -1220,7 +1174,7 @@ function setTime(mins) {
 $("timeline").oninput = (e) => setTime(+e.target.value);
 $("earlier").onclick = () => setTime(+$("timeline").value - 60);
 $("later").onclick = () => setTime(+$("timeline").value + 60);
-$("layers").hidden = !!flat;
+
 $("layers").onclick = () => {
   skyView = !skyView;
   applyStyle();
@@ -1255,16 +1209,8 @@ function frame() {
   const top = $("title").getBoundingClientRect().bottom + 24;
   const pad = { top, bottom, left: 0, right: wide ? 295 : 0 };
   if (!t) {
-    if (!flat) focusOn(p, { padding: pad, zoom: 15.5, pitch: 48 });
-    else map.panTo(p);
-    return;
-  }
-  if (flat) {
-    map.fitBounds([p, t.p], {
-      paddingTopLeft: [50, top + 24],
-      paddingBottomRight: [60, bottom + 34],
-      maxZoom: 19,
-    });
+    focusOn(p, { padding: pad, zoom: 15.5, pitch: 48 });
+
     return;
   }
   const len = Math.max(70, (innerHeight - top - bottom) * 0.44);
@@ -1333,11 +1279,7 @@ function exitShot(commit) {
   if (!commit) setTime(previous.time);
   setPreview();
   renderLight();
-  if (flat) {
-    if (commit && aim)
-      map.fitBounds([picked.p, aim.p], { paddingBottomRight: [30, 240] });
-    else map.setView(previous.center, previous.zoom);
-  } else if (commit && aim) {
+  if (commit && aim) {
     focusOn(picked.p, {
       pitch: 60,
       bearing: aim.a,
@@ -1387,8 +1329,8 @@ async function inspect(row) {
   if (framing || !row || !solar) return;
   previous = {
     aim,
-    pitch: flat ? 0 : map.getPitch(),
-    bearing: flat ? 0 : map.getBearing(),
+    pitch: map.getPitch(),
+    bearing: map.getBearing(),
     zoom: map.getZoom(),
     center: map.getCenter(),
     time: +$("scrub").value,
@@ -1537,10 +1479,10 @@ window.showMap=(id)=>{
   guide.hidden=true;
   document.querySelector('main').inert=false;
   panels(false);
-  if(spots[id] && guideId!==id) scout(L.latLng(spots[id]),id);
+  if(spots[id] && guideId!==id) scout(latLng(spots[id]),id);
   else if(!origin) scout(initial,16);
-  else if (spots[id]) focusOn(L.latLng(spots[id]),{zoom:15.1});
-  map.resize?.(); map.invalidateSize?.();
+  else if (spots[id]) focusOn(latLng(spots[id]),{zoom:15.1});
+  map.resize();
   $("guideButton").focus({preventScroll:true});
 };
 

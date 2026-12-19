@@ -22,10 +22,13 @@ window.addEventListener('message',async e=>{
   send({type:'installed'})
  }
  if(e.data?.type!=='map'||loading||window.showMap)return
+ if(!document.createElement('canvas').getContext('webgl2')){
+  send({type:'failed'});return
+ }
  loading=true
  const script=document.createElement('script')
  script.src='bundle.js'
- script.onload=()=>{loading=false;window.showMap?.(e.data.id)}
+ script.onload=()=>{loading=false;window.showMap?window.showMap(e.data.id):send({type:'failed'})}
  script.onerror=()=>{loading=false;send({type:'failed'})}
  document.head.append(script)
 })

@@ -63,10 +63,16 @@ test('Touch, keyboard, motion and checklist state',async t=>{
  await tap('ideas')
  assert.equal(await el('modes').evaluate(n=>n.getAnimations({subtree:true}).length),0)
  await el('comparisons summary').tap()
- for(let i=0;i<12;i++){
-  await el('lessons').selectOption(String(i))
-  assert.equal(await el('pair figure').count(),2)
+ await el('pair h3').last().waitFor()
+ assert.equal(await el('pair h3').count(),12)
+ assert.equal(await el('pair figure').count(),24)
+ assert.equal(await el('comparisons select').count(),0)
+ for(const group of await el('pair section').all()){
+  assert.equal(await group.locator('figure').count(),2)
+  assert.ok(await group.evaluate(n=>n.scrollWidth<=n.clientWidth+1))
  }
+ await el('comparisons summary').tap()
+ await el('pair figure').first().waitFor({state:'detached'})
  assert.deepEqual(errors,[])
 })
 

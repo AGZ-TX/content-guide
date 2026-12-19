@@ -228,12 +228,16 @@ const lessons=[
  ['Action',3,1,'Feet cut off','Leave floor in frame',{transform:'scale(1.54) translateY(15%)'}]
 ]
 function compare(n){
- clearInterval(lessonTimer);$('pair').replaceChildren()
- const [,s,i,bad,good,opts]=lessons[n]
+ const [name,s,i,bad,good,opts]=lessons[n]
+ const group=document.createElement('section'),heading=document.createElement('h3'),pair=document.createElement('div')
+ heading.textContent=name
+ pair.className='pair'
+ group.append(heading,pair)
+ $('pair').append(group)
  for(const side of [0,1]){
   const fig=document.createElement('figure')
   fig.innerHTML='<div class="sample"><div class="photo"></div></div><figcaption><b>'+(side?'✓':'×')+'</b>'+(side?good:bad)+'</figcaption>'
-  $('pair').append(fig)
+  pair.append(fig)
   const p=fig.querySelector('.photo');picture(p,s,i);enlarge(p.parentElement);p.parentElement.setAttribute('aria-label','Enlarge '+(side?good:bad))
   if(opts.sourceShot){
    picture(p,s,side?i:opts.sourceShot)
@@ -257,11 +261,10 @@ function compare(n){
   }
  }
 }
-lessons.forEach(([name],i)=>$('lessons').add(new Option(name,i)))
-$('lessons').onchange=()=>compare($('lessons').selectedIndex)
 $('comparisons').ontoggle=()=>{
- if($('comparisons').open)compare($('lessons').selectedIndex)
- else {clearInterval(lessonTimer);$('pair').replaceChildren()}
+ clearInterval(lessonTimer)
+ $('pair').replaceChildren()
+ if($('comparisons').open)lessons.forEach((_,i)=>compare(i))
 }
 const zoom=document.createElement('dialog')
 zoom.id='zoom'

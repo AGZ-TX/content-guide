@@ -1,3 +1,4 @@
+import {recipeFor} from './worldwide.js'
 // In checklist order: voice, action, detail, establishing shot.
 const prompts = {
   16:['Talk in the shade of a pier','Walk across a gap in the arches','Follow a hand along the railing','Frame two walkers under separate arches'],
@@ -17,14 +18,13 @@ const prompts = {
   36:['Pause in a clearing for an update','Step into a gap between trees','Backlight a leaf against the trail','Frame the path under the canopy'],
   37:['Talk across a patio table','Slide a chair into the foreground','Film a hand reaching for a cup','Layer the table against the street'],
 }
-const nearby=['Share an update in soft light','Walk across the frame','Get close to one local detail','Frame the place with room for movement']
 export function missionId(row){
  // Preserve the existing checklist keys for the 16 guide locations.
- return row.sceneId ?? ('poi:'+row.p.lat.toFixed(5)+','+row.p.lng.toFixed(5)+':'+encodeURIComponent(row.name))
+ return row.key ?? row.sceneId ?? ('poi:'+row.p.lat.toFixed(5)+','+row.p.lng.toFixed(5)+':'+encodeURIComponent(row.name))
 }
 export function mission(row,done){
  const id=missionId(row)
- const tasks=prompts[row.sceneId]??nearby
+ const tasks=prompts[row.sceneId]??recipeFor(row)
  const captured=tasks.map((_,i)=>!!done[id+'-'+i])
  const next=[3,1,2,0].find(i=>!captured[i])
  return {id,tasks,captured,next,count:captured.filter(Boolean).length}
@@ -212,4 +212,20 @@ for(const [id,name,lat,lng,reference,category,score,...tasks] of locations){
  extraStops[id]={name,lat,lng,city,area,reference,category}
  scores[id]=score
  prompts[id]=tasks
+}
+
+// Only retain locations with an active checklist, alongside the user's marks.
+export function activeShoots(){
+ try{
+  const entries=JSON.parse(localStorage.getItem('cg-shoots')||'[]')
+  return entries.filter(p=>p.name&&Number.isFinite(p.lat)&&Number.isFinite(p.lng))
+ }catch{return []}
+}
+export function rememberShoot(place,done){
+ if(!place?.key || !place.category)return
+ const rows=activeShoots().filter(s=>s.key!==place.key)
+ const {key,name,lat,lng,category,kind}=place
+ const count=mission({key,category,kind},done).count
+ if(count>0&&count<4)rows.unshift({key,name,lat,lng,category,kind})
+ try{localStorage.setItem('cg-shoots',JSON.stringify(rows))}catch{}
 }

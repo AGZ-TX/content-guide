@@ -1439,3 +1439,31 @@ body:not(.full):not(.framing) .maplibregl-ctrl-bottom-right{bottom:calc(var(--bo
 #scenicOnly{display:flex;align-items:center;gap:9px;min-height:44px;font:14px Inter;cursor:pointer}
 #topViews{appearance:auto;width:18px;height:18px;accent-color:var(--accent-warm)}
 #list .placeSelect{height:auto}
+#cityFinder{width:100%;margin-top:12px;border-radius:12px;background:var(--accent-warm);color:#101010;font:16px Tight}
+#matches{overflow-y:auto;max-height:40dvh;overscroll-behavior:contain}
+#matches:empty{display:none}
+#matches button{display:flex;align-items:center;justify-content:flex-start;text-align:left;width:100%;padding:10px 3px;min-height:46px;font:15px/1.3 Inter;color:var(--ink);border-top:1px solid var(--line);white-space:normal}
+#matches button:active{color:var(--accent-warm)}
+#zone:empty{display:none}
+#coords{appearance:none}
+
+/* Keep the search field stationary when suggestions arrive. */
+dialog:has(#coords){margin:clamp(12px,12dvh,100px) auto auto;max-height:82dvh;overscroll-behavior:contain}
+form{grid-template-columns:minmax(0,1fr)}
+#matches{scrollbar-gutter:stable;scroll-padding-block:4px}
+#matches button{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;overflow-wrap:anywhere}
+#matches strong{font:17px Tight}
+#matches small{color:var(--dim);font:13px/1.35 Inter}
+#matches small:empty{display:none}
+#matches button:focus-visible{border-radius:10px}
+#matches button:active{background:#ffffff0a}
+#zone{font:14px/1.3 Inter}
+#submit:disabled{opacity:.6}
+#filterLabel{white-space:nowrap;max-width:30vw;text-overflow:ellipsis;overflow:hidden}
+#list .taskPreview{min-height:44px}
+#list .taskPreview span{text-wrap:pretty}
+
+#shoots summary{font:16px Tight;cursor:pointer;padding:13px 0;min-height:44px}
+#openShoots{max-height:28dvh;overflow:auto;overscroll-behavior:contain}
+#openShoots button{width:100%;min-height:48px;gap:12px;justify-content:space-between;text-align:left;border-top:1px solid var(--line);font:15px/1.25 Inter;padding:9px 3px;overflow-wrap:anywhere}
+#openShoots small{color:var(--accent-warm);font:14px Geist;flex:none}

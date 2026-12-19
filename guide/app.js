@@ -1,4 +1,4 @@
-import {hearts,scenery,readList,extraStops,mission} from '../missions.js'
+import {rememberShoot,hearts,scenery,readList,extraStops,mission} from '../missions.js'
 import {swipeFrames} from '../swipe.js'
 import {technique,diagram} from './composition.js'
 import {crowd} from './crowds.js'
@@ -25,6 +25,7 @@ try{
  if(saved?.edition===3&&order.includes(saved.scene)&&scenes[saved.scene][saved.shot+1]){
   scene=saved.scene;shot=saved.shot
   if(extraStops[saved.stop])match=locationMatch(saved.stop)
+  else if(saved.local?.mission===saved.stop && saved.local?.category)match=saved.local
   if(montages[saved.reel]?.[4][saved.beat]){reel=saved.reel;beat=saved.beat}
  }
  done=readList()
@@ -54,6 +55,7 @@ function update(save=false){
  })
  $('got').setAttribute('aria-pressed',!!done[key+slot()])
  $('got').setAttribute('aria-label',done[key+slot()]?'Mark shot missing':'Mark shot captured')
+ if(save&&match?.category&&reel==null)rememberShoot({...match,key:match.mission},done)
  if(save)try{localStorage.setItem('vlog-list',JSON.stringify(done))}catch{}
 }
 function paintThumb(node,i){
@@ -63,7 +65,7 @@ function paintThumb(node,i){
 function show(i){
  if(reel==null)shot=base()+i
  else beat=i
- if(!playing)try{localStorage.setItem('cg-last',JSON.stringify({scene,shot,reel,beat,edition:3,stop:match?.mission}))}catch{}
+ if(!playing)try{localStorage.setItem('cg-last',JSON.stringify({scene,shot,reel,beat,edition:3,stop:match?.mission,local:match?.category?match:undefined}))}catch{}
  let cue,tip,frame,caption
  if(reel==null){
   cue=scenes[scene][shot+1][1];tip=light[scene][shot]
@@ -82,7 +84,7 @@ function show(i){
  $('photo').setAttribute('aria-label',scenes[scene][0]+' · '+cue)
  $('cue').textContent=cue
  $('locationCue').hidden=reel!=null||!match?.mission
- if(!$('locationCue').hidden)$('locationCue').textContent=match.name+' · '+mission({sceneId:match.mission},done).tasks[i]
+ if(!$('locationCue').hidden)$('locationCue').textContent=(match.category?'':match.name+' · ')+mission({key:match.mission,sceneId:match.sourceScene,kind:match.kind,category:match.category},done).tasks[i]
  $('tip').textContent=tip
  $('technique').textContent=caption
  $('source').hidden=!frame
@@ -190,7 +192,7 @@ function list(){
  function group(title,entries,shots=false){
   const h=document.createElement('h3');h.textContent=title;$('list').append(h)
   entries.forEach((item,i)=>{
-   const k=prefix()+(shots?i:'setup'+i)
+   const k=prefix()+(shots?i:'setup'+(title==='Before leaving'?3+i:i))
    const label=document.createElement('label');label.className='entry'
    label.innerHTML='<input type="checkbox">'
    if(shots){
@@ -343,6 +345,10 @@ picker.querySelector('button').onclick=()=>picker.close()
 
 let spots={},mapFailed=false
 function placeCard(){
+ const local=match?.category
+ $('localPlace').hidden=!local
+ $('localPlace').textContent=local?match.name:''
+ $('scenes').hidden=!!local
  const p=match||spots[scene]
  $('mapTop').disabled=!navigator.onLine
  $('mapTop').textContent=!navigator.onLine?'Offline':mapFailed?'Retry 3D':'Map'

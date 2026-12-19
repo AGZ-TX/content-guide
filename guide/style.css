@@ -315,3 +315,6 @@ dialog{max-height:92dvh}
 #locationCue{font:1rem/1.3 Tight;color:var(--accent);margin-top:7px;overflow-wrap:anywhere}
 #expected{margin-bottom:2px}
 #scenic{font:13px system-ui;color:#ff927f;margin-bottom:8px}
+
+#scenes[hidden]{display:none}
+#localPlace{min-width:0;align-self:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font:17px Tight;color:var(--accent);padding-inline:6px}

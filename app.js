@@ -1,4 +1,5 @@
-import {hearts,scenery,mission,missionId,readList,extraStops} from './missions.js'
+import {coordinates,surveyTiles} from './worldwide.js'
+import {activeShoots,rememberShoot,hearts,scenery,mission,missionId,readList,extraStops} from './missions.js'
 import {swipeFrames} from './swipe.js'
 import {technique,diagram} from './guide/composition.js';
 import {scenes,light as lightingTips,roles,paint,source,firstRef} from './guide/places.js';
@@ -122,7 +123,7 @@ let origin,
 const cache = new Map(),
   rad = Math.PI / 180;
 async function fetchData(url) {
-  const r = await fetch(url, { signal: AbortSignal.timeout(12000) });
+  const r = await fetch(url, { signal: AbortSignal.timeout(12000),credentials:"omit",referrerPolicy:"no-referrer" });
   if (!r.ok) throw Error(r.status);
   return r;
 }
@@ -502,7 +503,7 @@ const categories = {
   'Coffee': 'cafe coffee coffee_shop bakery tea ice_cream',
   'Culture': 'museum theatre cinema gallery arts_centre arts_center library performing_arts music_venue concert_hall planetarium aquarium',
   'Art': 'artwork fountain monument memorial mural sculpture statue installation public_art',
-  'Design': 'attraction tower lighthouse castle church cathedral chapel historic ruins university college town_hall townhall courthouse place_of_worship temple synagogue mosque hotel conference_centre',
+  'Design': 'bridge footbridge attraction tower lighthouse castle church cathedral chapel historic ruins university college town_hall townhall courthouse place_of_worship temple synagogue mosque hotel conference_centre',
   'Shopping': 'marketplace mall books bookshop music records department_store shopping_centre shopping_mall vintage clothes',
   'Fitness': 'fitness_centre fitness_station gym climbing sports_centre stadium swimming_pool pitch track skatepark running tennis basketball soccer',
   'Food': 'restaurant pub bar food_court fast_food brewery winery biergarten deli',
@@ -529,16 +530,18 @@ function variety(rows){
   }
   return result.slice(0,14)
 }
-let pool=[],cityRows=[],filter='Mix',loaded=false,partial=false;
+let anchor=null,areaName="",pool=[],cityRows=[],filter='Mix',loaded=false,partial=false;
 function displayCategory(category){
   filter=category;
 
-  $('filterLabel').textContent=filter==='Shots'?spots[guideId].city.replace('Portland trips','PDX trips').replace('El Paso trips','EP trips'):filter==='Mix'?'Nearby':filter
+  $('filterLabel').textContent=filter==='Shots'?spots[guideId].city.replace('Portland trips','PDX trips').replace('El Paso trips','EP trips'):filter==='Mix'?(areaName && areaName.length<=12?areaName:'Nearby'):filter
   const curated=filter==='Shots';
   for(const button of $("cities").children){
     button.setAttribute('aria-pressed',String(curated && spots[button.dataset.city].city===spots[guideId].city))
   }
-  const rows=curated?cityRows:filter==='Mix'?variety(pool):pool.filter(r=>r.category===filter).slice(0,20);
+  let rows=curated?cityRows:filter==='Mix'?variety(pool):pool.filter(r=>r.category===filter).slice(0,20);
+  if(!curated&&filter==='Mix'&&anchor)rows=[anchor,...rows.filter(row=>missionId(row)!==missionId(anchor))]
+  if(!curated&&loaded&&!rows.length&&filter==='Mix')rows=[{p:origin,d:0,name:areaName||'Map pin',category:'Street',kind:'street'}]
   markers.forEach(m=>m.remove());markers=[];
   $('list').replaceChildren();
   const controls=$('categories')
@@ -553,7 +556,7 @@ function displayCategory(category){
   const on=controls.querySelector('[aria-pressed=true]')
   if(on)controls.scrollLeft+=on.getBoundingClientRect().left-controls.getBoundingClientRect().left-controls.clientWidth/2+on.offsetWidth/2
   $('radius').hidden=false
-  if(!curated){
+  if(!curated&&!rows.some(r=>r.p.distanceTo(origin)<1)){
     const here=el('button','◎','pin')
     here.style.setProperty('--accent','#fff')
     here.ariaLabel='Starting point'
@@ -588,16 +591,18 @@ for(const button of $("cities").children)button.onclick=()=>{
   const id=Number(button.dataset.city)
   scout(latLng(spots[id]),id,true)
 }
-async function scout(p, sceneId = null, overview = false) {
+async function scout(p, sceneId = null, overview = false, focus=null, area="") {
+  areaName=area
+  anchor=focus?{...focus,p,d:0,kind:focus.kind||'street',category:focus.category||'Street'}:null
   guideId = sceneId;
   pool=[];cityRows=[];loaded=false;partial=false;filter=sceneId==null?'Mix':'Shots';
 
   const spot = spots[sceneId];
-  if(spot)try{localStorage.setItem('cg-map-stop',String(sceneId))}catch{}
+  if(spot)try{localStorage.removeItem('cg-city');localStorage.setItem('cg-map-stop',String(sceneId))}catch{}
   p = p.wrap();
-  if (Math.abs(p.lat) > 80) {
+  if (Math.abs(p.lat) > 85) {
     $("status").hidden=false;
-    $("status").textContent = "Choose a point between 80° S and 80° N";
+    $("status").textContent = "Choose a point between 85° S and 85° N";
     return;
   }
   closeClock();
@@ -623,8 +628,6 @@ async function scout(p, sceneId = null, overview = false) {
     })
   } else focusOn(p,{zoom,pitch:50})
   $("center").hidden = true;
-  const lo=tile(offset(p,315,r*Math.SQRT2),14),
-        hi=tile(offset(p,135,r*Math.SQRT2),14);
   const targets = (landmarks = []);
   if (spot) {
     cityRows = Object.entries(spots).filter(([,v])=>v.city===spot.city)
@@ -634,7 +637,7 @@ async function scout(p, sceneId = null, overview = false) {
   displayCategory(filter)
   if(overview)cityOverview()
   const found = new Map(),
-    jobs = [];
+    jobs = surveyTiles(p,r);
   let failed = 0,
     template;
   try {
@@ -645,11 +648,9 @@ async function scout(p, sceneId = null, overview = false) {
     if(current===run){loaded=true;partial=true;if(filter!=="Shots")displayCategory(filter)}
     return;
   }
-  for (let x = lo.x; x <= hi.x; x++)
-    for (let y = lo.y; y <= hi.y; y++) jobs.push([x, y]);
   async function worker() {
     while (jobs.length && current === run) {
-      const [x, y] = jobs.pop();
+      const [x, y] = jobs.shift();
       try {
         const res = await fetchData(
           template.replace("{z}","14").replace("{x}",(x+16384)%16384).replace("{y}",y),
@@ -737,7 +738,7 @@ $('missionSearch').oninput=showResults
 $('topViews').onchange=showResults
 function refreshMissions(){
   const finished=stops.filter(([sceneId])=>mission({sceneId},done).count===4).length
-  $('missionSummary').textContent='All missions · '+finished+'/'+stops.length+' complete'
+  $('missionSummary').textContent='Featured missions · '+finished+'/'+stops.length+' complete'
   if(browser.open&&$('filtersPanel').open)showResults()
   for(const row of places){
     const {tasks,captured,next,count}=mission(row,done)
@@ -769,6 +770,7 @@ window.addEventListener('storage',e=>{
 function mark(row,i){
   const key=missionId(row)+'-'+i
   done[key]=!done[key]
+  rememberShoot({...row,key:missionId(row),lat:row.p.lat,lng:row.p.lng},done)
   try{localStorage.setItem('vlog-list',JSON.stringify(done))}catch{}
   refreshMissions()
   $('announcement').textContent=row.name+' · '+(done[key]?'Captured':'Unmarked')+' · '+row.counter.textContent+' · '+row.task.textContent
@@ -889,42 +891,69 @@ function renderPlaces(rows,failed,current,curated) {
   refreshMissions()
   if (places.length && current === run && !framing) choose(places[0]);
 }
+let queryId=0,searchRequest
+function cancelSearch(){
+  queryId++
+  searchRequest?.abort()
+  $('submit').disabled=false
+}
 $("search").onclick = () => {
-  dialog.showModal();
-  $("coords").select();
-};
-$("close").onclick = () => dialog.close();
-document.querySelector("form").onsubmit = async (e) => {
-  e.preventDefault();
-  const query = $("coords").value.trim(),
-    v = query.split(/[,\s]+/).map(Number);
-  $("submit").disabled = true;
+  cancelSearch()
+  $('matches').replaceChildren()
+  $('zone').textContent=''
+  $('coords').value=''
+  dialog.showModal()
+  $("coords").focus()
+}
+$('cityFinder').onclick=()=>{$('filtersPanel').close();$('search').click()}
+$("close").onclick=()=>dialog.close()
+dialog.onclose=()=>{if(!dialog.open)cancelSearch()}
+$('coords').oninput=()=>{cancelSearch();$('matches').replaceChildren();$('zone').textContent=''}
+function useCity(city){
+  dialog.close()
+  try{localStorage.setItem('cg-city',JSON.stringify(city))}catch{}
+  scout(latLng(city),null,false,null,city.name)
+}
+async function findCities(query,signal){
+  const url='https://geocoding-api.open-meteo.com/v1/search?count=8&name='+encodeURIComponent(query)
+  const res=await fetch(url,{signal,credentials:'omit',referrerPolicy:'no-referrer'})
+  if(!res.ok)throw Error(res.status)
+  const {results=[]}=await res.json()
+  return results.filter(c=>Math.abs(c.latitude)<=85).map(c=>({
+    name:c.name,region:c.admin1,country:c.country,lat:c.latitude,lng:c.longitude
+  }))
+}
+document.querySelector('form').onsubmit=async e=>{
+  e.preventDefault()
+  cancelSearch()
+  const query=$('coords').value.trim(),id=queryId
+  const point=coordinates(query)
+  if(point){dialog.close();scout(latLng(point),null,false,{...point,name:'Map pin'});return}
+  if(!query||/^[\d+.,\s-]+$/.test(query)){$('zone').textContent='Check coordinates';return}
+  $('submit').disabled=true
+  $('zone').textContent='Searching…'
+  $('matches').replaceChildren()
+  const controller=searchRequest=new AbortController()
+  const timer=setTimeout(()=>controller.abort(),12000)
   try {
-    let p;
-    if (v.length === 2 && v.every(Number.isFinite)) p = latLng(v);
-    else {
-      const { results } = await (
-        await fetchData(
-          "https://geocoding-api.open-meteo.com/v1/search?count=1&name=" +
-            encodeURIComponent(query),
-        )
-      ).json();
-      if (!results?.length) throw Error();
-      p = latLng(results[0].latitude, results[0].longitude);
+    const cities=await findCities(query,controller.signal)
+    if(id!==queryId||!dialog.open)return
+    if(cities.length===1)return useCity(cities[0])
+    $('zone').textContent=cities.length?'Choose a city':'City not found'
+    for(const city of cities){
+      const button=el('button')
+      const area=[...new Set([city.region,city.country].filter(v=>v&&v!==city.name))]
+      button.append(el('strong',city.name),el('small',area.join(', ')))
+      button.type='button'
+      button.onclick=()=>useCity(city)
+      $('matches').append(button)
     }
-    if (Math.abs(p.lat) > 80 || Math.abs(p.lng) > 180) throw Error();
-    if (dialog.open) {
-      dialog.close();
-      scout(p);
-    }
-  } catch {
-    $("zone").textContent = "Location unavailable";
-  } finally {
-    $("submit").disabled = false;
-  }
-};
+  }catch{if(id===queryId)$('zone').textContent='Search unavailable'}
+  finally{clearTimeout(timer);if(id===queryId)$('submit').disabled=false}
+}
 $("gps").onclick = () => {
   panels(false);
+  if(!navigator.geolocation){$('status').hidden=false;$('status').textContent='Location unavailable';return}
   navigator.geolocation.getCurrentPosition(
     ({ coords: c }) => scout(latLng(c.latitude, c.longitude)),
     () => {
@@ -938,8 +967,31 @@ $("center").onclick = () => {
   panels(false);
   scout(latLng(map.getCenter()));
 };
-$("radius").onchange = () => { $("filtersPanel").close(); scout(origin); };
-$("filterButton").onclick=()=>{if(browser.open)showResults();$("filtersPanel").showModal()};
+$("radius").onchange = () => { $("filtersPanel").close(); scout(origin,null,false,anchor,areaName); };
+function listShoots(){
+  const list=$('openShoots')
+  list.replaceChildren()
+  const pending=activeShoots().concat(stops.map(([key,p])=>({...p,sceneId:Number(key)})).filter(p=>{
+    const n=mission(p,done).count
+    return n>0 && n<4
+  }))
+  $('shoots').hidden=!pending.length
+  for(const spot of pending){
+    const button=el('button',spot.name)
+    button.append(el('small',mission(spot,done).count+'/4'))
+    button.onclick=()=>{
+      $('filtersPanel').close()
+      if(spot.sceneId!=null)scout(latLng(spot),spot.sceneId)
+      else scout(latLng(spot),null,false,spot)
+    }
+    list.append(button)
+  }
+}
+$("filterButton").onclick=()=>{
+  listShoots()
+  if(browser.open)showResults()
+  $("filtersPanel").showModal()
+};
 $("filterClose").onclick=()=>$("filtersPanel").close();
 $("date").onchange = $("time").onchange = () => {
   liveTime=false;
@@ -1785,6 +1837,7 @@ async function inspect(row) {
 }
 
 function matchScene(row) {
+  if (row.kind==='bridge'||row.kind==='footbridge')return 16
   if (row.kind==='fitness_station') return 20;
   if (row.kind==='books'||row.kind==='bookshop') return 41;
   if (row.kind==='beach') return 10;
@@ -1876,7 +1929,7 @@ function showReference(row,scene,index){
 }
 function openGuide(id,shot) {
   id=spots[id]?.reference??id
-  const match=picked?.category ? {name:picked.name,lat:picked.p.lat,lng:picked.p.lng,category:picked.category,zone,mission:missionId(picked)}
+  const match=picked?.category ? {name:picked.name,lat:picked.p.lat,lng:picked.p.lng,category:picked.category,kind:picked.kind,zone,mission:missionId(picked)}
     : picked?.sceneId!=null&&picked.sceneId!==id ? {...spots[picked.sceneId],sourceScene:picked.sceneId,zone,mission:picked.sceneId}:null;
   window.openShots({type:'select',id:shot==null&&picked?.category?matchScene(picked):id,shot,match,day:liveTime?null:$('date').value,hour:liveTime?null:$('time').value});
 }
@@ -1894,6 +1947,10 @@ window.showMap=(id)=>{
   if(spots[id] && (guideId!==id||filter!=="Shots"))scout(latLng(spots[id]),id)
   else if(!origin){
     let home=Number(new URL(location.href).searchParams.get('city'))
+    if(!spots[home])try{
+      const city=JSON.parse(localStorage.getItem('cg-city'))
+      if(city?.name&&Number.isFinite(city.lat)&&Number.isFinite(city.lng))return scout(latLng(city),null,false,null,city.name)
+    }catch{}
     if(!spots[home])try{home=Number(localStorage.getItem('cg-map-stop'))}catch{}
     if(!spots[home])home=16
     scout(latLng(spots[home]),home,true)

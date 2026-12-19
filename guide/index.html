@@ -1,15 +1,15 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="preload" href="../inter-tight-latin-700.woff2" as="font" crossorigin><link rel="modulepreload" href="places.js"><link rel="modulepreload" href="app.js?v=12">
+<link rel="preload" href="../inter-tight-latin-700.woff2" as="font" crossorigin><link rel="modulepreload" href="places.js"><link rel="modulepreload" href="app.js?v=13">
 <title>Content Guide · Vlog shots</title>
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 <link rel="stylesheet" href="../interactions.css">
 <script type="module" src="../interactions.js"></script>
 </head><body>
 <header><strong><svg width="29" height="29" viewBox="0 0 32 32" fill="none" aria-hidden="true"><circle cx="21" cy="9" r="4.4" fill="currentColor"/><path d="m2 20 9-10 9 10 4-4 6 6" stroke="#ffa16d" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6"/><path d="M6 26h20" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>Content Guide</strong><button id="mapTop" disabled>Map</button><button id="check" aria-haspopup="dialog" aria-controls="shootList">List <span id="count" aria-live="polite" aria-atomic="true"></span></button></header>
 <main>
-<nav><button id="places" aria-haspopup="dialog" aria-controls="picker" disabled>All places <svg width="13" height="8" viewBox="0 0 13 8"><path d="M1 1l5.5 5.5L12 1" stroke="currentColor" stroke-width="2" fill="none"/></svg></button><div id="scenes" aria-label="Situation"></div></nav>
+<nav><button id="places" aria-haspopup="dialog" aria-controls="picker" disabled>All places <svg width="13" height="8" viewBox="0 0 13 8"><path d="M1 1l5.5 5.5L12 1" stroke="currentColor" stroke-width="2" fill="none"/></svg></button><span id="localPlace" hidden></span><div id="scenes" aria-label="Situation"></div></nav>
 <div id="modes" role="group" aria-label="Shot library"><button id="refMode">Ref</button><button id="ideas">Shot ideas</button><button id="montage">Montage</button></div>
 <div id="sequence" hidden><div><button id="chooseCut" aria-haspopup="dialog"></button><strong id="total"></strong></div><small>Suggested pace · Reuse matching angle numbers</small></div>
 <section class="desk">
@@ -41,4 +41,4 @@
 <dialog id="shootList" aria-label="Shoot list"><div class="top"><h2>Shoot list</h2><button id="close" aria-label="Close">×</button></div><div id="list"></div><button id="reset">Reset scene</button><div id="storage" role="status"></div><button id="install" hidden>Install Content Guide</button></dialog>
 <dialog id="reelPicker" aria-label="Montages"><div class="top"><h2>Montages</h2><button aria-label="Close montages">×</button></div><div id="reelGrid" class="tiles"></div></dialog>
 <dialog id="picker" aria-label="Browse places and compositions"><div class="top"><select id="byTechnique" aria-label="Browse by composition"><option value="">All places</option></select><button aria-label="Close places">×</button></div><div id="groups"></div></dialog>
-<script type="module" src="app.js?v=12"></script></body></html>
+<script type="module" src="app.js?v=13"></script></body></html>

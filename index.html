@@ -8,14 +8,14 @@
     />
     <title>Content Guide</title>
     <link rel="stylesheet" href="maplibre-gl.css" />
-    <link rel="stylesheet" href="style.css?v=12" />
+    <link rel="stylesheet" href="style.css?v=13" />
     <meta name="theme-color" content="#000000">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Content Guide">
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="icon" href="icon.svg">
     <link rel="apple-touch-icon" href="icon180.png">
-    <script defer src="shell.js?v=12"></script>
+    <script defer src="shell.js?v=13"></script>
   <link rel="stylesheet" href="interactions.css">
 <script type="module" src="interactions.js"></script>
 </head>
@@ -98,21 +98,23 @@
             </button>
           </div>
           <input
-            id="coords"
+            id="coords" autocomplete="off" type="search"
             aria-label="City or coordinates"
             placeholder="City or coordinates"
             required
-          /><output id="zone"></output><button id="submit">Scout</button>
+          /><output id="zone"></output><section id="matches"></section><button id="submit">Scout</button>
         </form>
       </dialog>
       <dialog aria-label="Places" id="filtersPanel">
         <div class="heading"><strong>Places</strong><button id="filterClose" aria-label="Close filters">×</button></div>
+        <button id="cityFinder" type="button">Search cities</button>
+        <details id="shoots" hidden><summary>In progress</summary><div id="openShoots"></div></details>
         <div id="cities" role="group" aria-label="City missions">
           <button data-city="16">Portland</button><button data-city="1">El Paso</button>
           <button data-city="300">Portland trips</button><button data-city="400">El Paso trips</button>
         </div>
         <details id="missionBrowser">
-          <summary id="missionSummary">All missions</summary>
+          <summary id="missionSummary">Featured missions</summary>
           <input id="missionSearch" type="search" aria-label="Search missions" placeholder="Search places or shot ideas">
           <label id="scenicOnly"><input id="topViews" type="checkbox">Scenic spots only <span class="hearts">♥♥♥♥+</span></label>
           <div id="missionResults"></div>
@@ -230,6 +232,6 @@
       </dialog>
     </main>
     <div id="launch" role="status"><img alt="" src="icon.svg" width="64" height="64">Loading missions…</div>
-    <iframe hidden id="guide" title="Content Guide" src="guide/index.html?v=12"></iframe>
+    <iframe hidden id="guide" title="Content Guide" src="guide/index.html?v=13"></iframe>
   </body>
 </html>

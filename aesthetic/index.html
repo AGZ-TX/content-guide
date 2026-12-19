@@ -683,6 +683,31 @@ h1{font-size:20px}
 dialog button{flex:1}
 }
 @media(prefers-color-scheme:light){:root{--orange:#ffac79}html:not(.site) .branch details{border-color:#aa4200}}
+#flow>details{max-width:540px}
+#flow summary{display:block;position:relative;padding:12px}
+#flow summary:after{position:absolute;top:8px;right:14px}
+#flow summary:focus-visible{outline-offset:-3px}
+#flow p{font-size:14px}
+.example{margin-top:10px;display:flex;gap:4px;align-items:center;position:relative}
+.example>div{flex:1;min-width:0;text-align:center;font-size:12px}
+.sample{display:block;aspect-ratio:1.4;background-size:600% 100%;border-radius:7px;margin-bottom:5px}
+.example .picture{width:100%;border-radius:8px}
+.example .line span{width:25px;height:25px}
+.example .line svg{width:16px}
+.example .label{top:5px;left:5px;font-size:11px;padding:2px 5px}
+.example .right{right:5px;left:auto}
+.example .tracks{display:grid;gap:5px}
+.tracks>span{position:relative;overflow:hidden;border-radius:6px;display:flex;align-items:center;justify-content:space-evenly;background:#363638;height:36px}
+.tracks b{position:absolute;left:0;top:0;background:#141414cf;padding:0 6px;line-height:36px;font-size:12px}
+.tracks i{height:2px;flex:1;margin:0 1px;background:currentColor}
+.tracks em{position:absolute;top:0;bottom:0;left:43%;width:2px;background:#fff}
+.example .output{flex:1;display:grid;justify-items:center;gap:6px}
+.output img{border-radius:6px;width:100%;object-fit:cover;aspect-ratio:16/9}
+.output:last-child{flex:.32}
+.output:last-child img{aspect-ratio:9/16}
+#flow .example .mini{aspect-ratio:16/9}
+#flow .example .picture>.sample{height:100%;aspect-ratio:auto}
+@media(max-width:620px){.branch{gap:14px}.example .sample{aspect-ratio:1.25;background-size:850% 100%}.example .mini{background-size:700% 100%}}
 </style>
 <main>
 <nav aria-label="View"><button>Color</button><button>Captions</button><button>Workflow</button></nav>
@@ -699,13 +724,13 @@ dialog button{flex:1}
 </main>
 <dialog aria-label="Caption preview" id="viewer"></dialog>
 <script>
-const [data,kit,mini]=[[["Dusk", "0-source.jpg", "0-aesthetic.jpg", "0-thumb.webp"], ["Desk", "1-source.jpg", "1-aesthetic.jpg", "1-thumb.webp"], ["Cabin", "2-source.jpg", "2-aesthetic.jpg", "2-thumb.webp"], ["Hard sun", "3-source.jpg", "3-aesthetic.jpg", "3-thumb.webp"], ["Night", "4-source.jpg", "4-aesthetic.jpg", "4-thumb.webp"], ["Window", "5-source.jpg", "5-aesthetic.jpg", "5-thumb.webp"], ["LEDs", "6-source.jpg", "6-aesthetic.jpg", "6-thumb.webp"], ["Backlight", "7-source.jpg", "7-aesthetic.jpg", "7-thumb.webp"], ["Dashboard", "8-source.jpg", "8-aesthetic.jpg", "8-thumb.webp"], ["Tungsten", "9-source.jpg", "9-aesthetic.jpg", "9-thumb.webp"], ["Blue hour", "10-source.jpg", "10-aesthetic.jpg", "10-thumb.webp"], ["Sky", "11-source.jpg", "11-aesthetic.jpg", "11-thumb.webp"], ["Indoor portrait", "12-source.jpg", "12-aesthetic.jpg", "12-thumb.webp"], ["Phone glow", "13-source.jpg", "13-aesthetic.jpg", "13-thumb.webp"], ["Midday", "14-source.jpg", "14-aesthetic.jpg", "14-thumb.webp"], ["Cliffs", "15-source.jpg", "15-aesthetic.jpg", "15-thumb.webp"], ["Open shade", "16-source.jpg", "16-aesthetic.jpg", "16-thumb.webp"], ["Trail", "17-source.jpg", "17-aesthetic.jpg", "17-thumb.webp"], ["Sunset", "18-source.jpg", "18-aesthetic.jpg", "18-thumb.webp"], ["Night lights", "19-source.jpg", "19-aesthetic.jpg", "19-thumb.webp"]], {"page": {"label": "Page", "text": "# Beta launch\n\u2022 Invite the first ten teams\n\u2022 Watch a first session\n\u2022 Collect feedback\n\n# Next steps\n\u2022 Fix the first roadblock\n\u2022 Ship the update", "font": "DM Sans", "size": 32, "x": 7, "y": 18, "width": 36, "align": "left", "color": "#ffffff", "shade": 84, "reference": "https://www.youtube.com/watch?v=KA43T4xzS4g&t=1521s", "ref": "ref-page.jpg"}, "keyword": {"label": "Keyword", "text": "When it comes to\nnaming", "font": "DM Sans", "size": 178, "x": 12, "y": 35, "width": 38, "align": "left", "color": "#ffffff", "shade": 0, "reference": "https://www.youtube.com/watch?v=istDWQgyxQs&t=4s", "ref": "ref-keyword.jpg"}, "translation": {"label": "Translation", "text": "It finally works.\nPor fin funciona.", "font": "DM Sans", "size": 40, "x": 50, "y": 91, "width": 85, "align": "center", "color": "#ffda28", "shade": 0, "reference": "https://www.youtube.com/watch?v=pGN8DOcP7dY&t=19s", "ref": "ref-translation.jpg"}, "clock": {"label": "Time", "text": "8AM", "font": "Anton", "size": 188, "x": 6, "y": 81, "width": 75, "align": "left", "color": "#ffcf05", "shade": 0, "reference": "https://www.youtube.com/watch?v=AvbtWJzvCCc&t=10s", "ref": "ref-clock.jpg"}, "note": {"label": "Notebook", "text": "The first *prototype*\nOne week to make it work.", "font": "DM Sans", "size": 58, "x": 50, "y": 15, "width": 82, "align": "center", "color": "#ffffff", "shade": 0, "reference": "https://www.youtube.com/watch?v=PWdJrOIugao&t=720s", "ref": "ref-note.jpg"}, "diagram": {"label": "Flow", "text": "FIELD NOTES\nResearch\nPrototype\nFirst users", "font": "IBM Plex Mono", "size": 30, "x": 7, "y": 22, "width": 23, "align": "left", "color": "#ffffff", "shade": 0, "reference": "https://www.youtube.com/watch?v=_aq5Ymvaaco&t=490s", "ref": "ref-diagram.jpg"}, "journal": {"label": "Journal", "text": "June, 2026\nSaturday in the studio", "font": "Kalam", "size": 52, "x": 96, "y": 9, "width": 78, "align": "right", "color": "#ffdd39", "shade": 0, "reference": "https://www.youtube.com/watch?v=istDWQgyxQs&t=19s", "ref": "ref-journal.jpg"}, "location": {"label": "Location", "text": "FIRST MEETING\nWITH THE TEAM", "font": "DM Sans", "size": 44, "x": 6, "y": 14, "width": 62, "align": "left", "color": "#ff1424", "shade": 0, "reference": "https://www.youtube.com/watch?v=vzPdCzkuZRU&t=12s", "ref": "ref-location.jpg"}, "chapter": {"label": "Chapter", "text": "LAUNCH DAY", "font": "Anton", "size": 170, "x": 50, "y": 50, "width": 90, "align": "center", "color": "#ffcf05", "shade": 0, "reference": "https://www.youtube.com/watch?v=mWDBZ4yHh6A&t=7s", "ref": "ref-chapter.jpg"}, "layout": {"label": "Web layout", "text": "FIELD NOTES    /    01\nEarly access\n10 invitations remaining", "font": "DM Sans", "size": 32, "x": 7, "y": 18, "width": 36, "align": "left", "color": "#ffffff", "shade": 84, "reference": "https://www.youtube.com/watch?v=KA43T4xzS4g&t=1521s", "ref": "ref-page.jpg"}}, false]
+const [data,kit,mini]=[[["Dusk", "0-source.jpg", "0-aesthetic.jpg", "0-thumb.webp"], ["Desk", "1-source.jpg", "1-aesthetic.jpg", "1-thumb.webp"], ["Cabin", "2-source.jpg", "2-aesthetic.jpg", "2-thumb.webp"], ["Hard sun", "3-source.jpg", "3-aesthetic.jpg", "3-thumb.webp"], ["Night", "4-source.jpg", "4-aesthetic.jpg", "4-thumb.webp"], ["Window", "5-source.jpg", "5-aesthetic.jpg", "5-thumb.webp"], ["LEDs", "6-source.jpg", "6-aesthetic.jpg", "6-thumb.webp"], ["Backlight", "7-source.jpg", "7-aesthetic.jpg", "7-thumb.webp"], ["Dashboard", "8-source.jpg", "8-aesthetic.jpg", "8-thumb.webp"], ["Tungsten", "9-source.jpg", "9-aesthetic.jpg", "9-thumb.webp"], ["Blue hour", "10-source.jpg", "10-aesthetic.jpg", "10-thumb.webp"], ["Sky", "11-source.jpg", "11-aesthetic.jpg", "11-thumb.webp"], ["Indoor portrait", "12-source.jpg", "12-aesthetic.jpg", "12-thumb.webp"], ["Phone glow", "13-source.jpg", "13-aesthetic.jpg", "13-thumb.webp"], ["Midday", "14-source.jpg", "14-aesthetic.jpg", "14-thumb.webp"], ["Cliffs", "15-source.jpg", "15-aesthetic.jpg", "15-thumb.webp"], ["Open shade", "16-source.jpg", "16-aesthetic.jpg", "16-thumb.webp"], ["Trail", "17-source.jpg", "17-aesthetic.jpg", "17-thumb.webp"], ["Sunset", "18-source.jpg", "18-aesthetic.jpg", "18-thumb.webp"], ["Night lights", "19-source.jpg", "19-aesthetic.jpg", "19-thumb.webp"]], {"page": {"label": "Page", "text": "# Beta launch\n\u2022 Invite the first ten teams\n\u2022 Watch a first session\n\u2022 Collect feedback\n\n# Next steps\n\u2022 Fix the first roadblock\n\u2022 Ship the update", "font": "DM Sans", "size": 32, "x": 7, "y": 18, "width": 36, "align": "left", "color": "#ffffff", "shade": 84, "reference": "https://www.youtube.com/watch?v=KA43T4xzS4g&t=1521s", "ref": "ref-page.jpg"}, "keyword": {"label": "Keyword", "text": "When it comes to\nnaming", "font": "DM Sans", "size": 178, "x": 12, "y": 35, "width": 38, "align": "left", "color": "#ffffff", "shade": 0, "reference": "https://www.youtube.com/watch?v=istDWQgyxQs&t=4s", "ref": "ref-keyword.jpg"}, "translation": {"label": "Translation", "text": "It finally works.\nPor fin funciona.", "font": "DM Sans", "size": 40, "x": 50, "y": 91, "width": 85, "align": "center", "color": "#ffda28", "shade": 0, "reference": "https://www.youtube.com/watch?v=pGN8DOcP7dY&t=19s", "ref": "ref-translation.jpg"}, "clock": {"label": "Time", "text": "8AM", "font": "Anton", "size": 188, "x": 6, "y": 81, "width": 75, "align": "left", "color": "#ffcf05", "shade": 0, "reference": "https://www.youtube.com/watch?v=AvbtWJzvCCc&t=10s", "ref": "ref-clock.jpg"}, "note": {"label": "Notebook", "text": "The first *prototype*\nOne week to make it work.", "font": "DM Sans", "size": 58, "x": 50, "y": 15, "width": 82, "align": "center", "color": "#ffffff", "shade": 0, "reference": "https://www.youtube.com/watch?v=PWdJrOIugao&t=720s", "ref": "ref-note.jpg"}, "diagram": {"label": "Flow", "text": "FIELD NOTES\nResearch\nPrototype\nFirst users", "font": "IBM Plex Mono", "size": 30, "x": 7, "y": 22, "width": 23, "align": "left", "color": "#ffffff", "shade": 0, "reference": "https://www.youtube.com/watch?v=_aq5Ymvaaco&t=490s", "ref": "ref-diagram.jpg"}, "journal": {"label": "Journal", "text": "June, 2026\nSaturday in the studio", "font": "Kalam", "size": 52, "x": 96, "y": 9, "width": 78, "align": "right", "color": "#ffdd39", "shade": 0, "reference": "https://www.youtube.com/watch?v=istDWQgyxQs&t=19s", "ref": "ref-journal.jpg"}, "location": {"label": "Location", "text": "FIRST MEETING\nWITH THE TEAM", "font": "DM Sans", "size": 44, "x": 6, "y": 14, "width": 62, "align": "left", "color": "#ff1424", "shade": 0, "reference": "https://www.youtube.com/watch?v=vzPdCzkuZRU&t=12s", "ref": "ref-location.jpg"}, "chapter": {"label": "Chapter", "text": "LAUNCH DAY", "font": "Anton", "size": 170, "x": 50, "y": 50, "width": 90, "align": "center", "color": "#ffcf05", "shade": 0, "reference": "https://www.youtube.com/watch?v=mWDBZ4yHh6A&t=7s", "ref": "ref-chapter.jpg"}, "layout": {"label": "Web layout", "text": "FIELD NOTES    /    01\nEarly access\n10 invitations remaining", "font": "DM Sans", "size": 32, "x": 7, "y": 18, "width": 36, "align": "left", "color": "#ffffff", "shade": 84, "reference": "https://www.youtube.com/watch?v=KA43T4xzS4g&t=1521s", "ref": "ref-page.jpg"}, "roll": ["../guide/reels/43.webp", "../guide/reels/44.webp"]}, false]
 if(!mini){document.documentElement.className='site';document.documentElement.style.background='#0d0d0e';document.body.style.padding='max(14px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))'}
 const $=id=>document.getElementById(id),original=structuredClone(kit)
 const keys=['keyword','translation','clock','journal','location','chapter','page','layout','note','diagram']
 const add=(p,t,s='',c='')=>{const n=document.createElement(t);n.textContent=s;n.className=c;p.append(n);return n}
 const img=(p,url)=>{const n=add(p,'img');n.alt='';n.src=url;return n}
-let scene=0,tab=0,refs=false
+let scene=0,tab=location.hash==='#workflow'?2:location.hash==='#captions'?1:0,refs=false
 const wipe=$('wipe')
 wipe.oninput=()=>{wipe.parentNode.style.setProperty('--x',wipe.value+'%');$('after').style.clipPath='inset(0 0 0 '+wipe.value+'%)';wipe.setAttribute('aria-valuetext',wipe.value+'% source')}
 wipe.oninput()
@@ -716,7 +741,7 @@ function preview(p,k){
  if(refs)return
  if(k==='layout'){const box=add(f,'span','','web'),[a,b,...rest]=cfg.text.split('\n');if(scene===0)box.style.top='43%';box.append(a);add(box,'b',b);box.append(rest.join('\n'));return}
  const layer=add(f,'canvas');layer.width=1920;layer.height=1080
- const settings={...cfg}
+ const settings={...cfg};if(k==='clock'&&cfg.x===67)settings.width=31
  if(scene===0&&k==='keyword')Object.assign(settings,{x:6,y:41,width:30,size:151})
  if(scene===0&&k==='journal')settings.y=47
  if(scene===0&&k==='note')settings.y=77
@@ -750,17 +775,17 @@ function go(i){
  if(tab===1)grid()
 }
 function show(){
- document.querySelectorAll('nav button').forEach((b,i)=>{b.setAttribute('aria-pressed',i===tab);b.onclick=()=>{tab=i;refs=false;show()}})
+ document.querySelectorAll('nav button').forEach((b,i)=>{b.setAttribute('aria-pressed',i===tab);b.onclick=()=>{tab=i;refs=false;show();if(!mini&&location.protocol==='https:')history.replaceState(null,'',['#color','#captions','#workflow'][i])}})
  document.querySelectorAll('.switch button').forEach((b,i)=>{b.setAttribute('aria-pressed',Boolean(i)===refs);b.onclick=()=>{refs=!!i;show()}})
  $('scenes').hidden=tab===2;$('flow').hidden=tab!==2;$('compare').hidden=tab!==0;$('captions').hidden=tab!==1
  $('rail').hidden=refs;$('rail').style.display=refs?'none':'flex'
  document.querySelector('header').style.display=refs?'none':'flex'
- if(tab!==2)go(scene)
+ if(tab!==2)go(scene);else visuals()
 }
 $('prev').onclick=()=>go(scene-1);$('next').onclick=()=>go(scene+1)
 document.onkeydown=e=>{if(tab===2||refs||$('viewer').open||e.target===wipe)return;if(['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();go(scene+(e.key==='ArrowRight'?1:-1))}}
 const flow=$('flow')
-function step(p,label,skill,body,open=false){
+function step(p,label,skill,body,open=false){open=false;
  let d=add(p,'details');d.open=open;add(d,'summary',label);add(d,'p',body);add(d,'code',skill)
 }
 function arrow(){add(flow,'div','↓','arrow').ariaHidden='true'}
@@ -771,17 +796,56 @@ function fork(up=false){
 }
 step(flow,'Shoot plan','startup-documentary → plan-shoot → dalen-composition','Pick the decision. Plan a voice take, action, detail and wide. Record room tone and a clean background for text.')
 arrow()
-step(flow,'Footage & sync','footage-to-cut','Pair camera files with microphone audio. Check sync at both ends. Log selects with source timecodes, color profiles and missing shots.')
+step(flow,'Footage & sync','footage-to-cut','Align the same transient on both tracks. Check for drift at the end. Example waveforms.')
 arrow()
 step(flow,'Story cut','dalen-editing','Assemble the question, attempt and result. Cut on action, carry dialogue over inserts and hold the payoff.',true)
 fork()
 let tracks=add(flow,'div','','branch')
 step(tracks,'Color','dalen-color → apply-aesthetic','Identify gamut and transfer. Normalize log or HDR to Rec.709. Match exposure and white balance, then apply Aesthetic once. Skip graded clips.',true)
 step(tracks,'Captions','brand-kit','Choose the words and locate clear space. Render transparent text or a web crop. Set in and out points in the edit. Keep graphics above the grade.',true)
-step(tracks,'Sound','dalen-sound','Start with synced speech. Bridge cuts with room tone. Set music entrances and exits around the voice, then check the mix on headphones and a phone.',true)
+step(tracks,'Sound','dalen-sound','Keep room tone under cuts. Lower the music during speech. Tracks are illustrative.',true)
 fork(true)
-step(flow,'Review & revisions','brand-kit → review.py','Check text over graded frames at delivery size. Edit copy, approve shots or return feedback.json for another pass. Check timing and sound in motion.',true)
+step(flow,'Review & revisions','brand-kit → review.py','Compare two placements. Approve a frame or return notes in feedback.json. Check timing in motion.',true)
 arrow()
 step(flow,'Deliverables','cut-versions','Build a YouTube master, a shorter X cut and vertical clips. Reframe each one and recheck captions, grading, sync and playback.',true)
+function visuals(){
+ const subjects=document.querySelectorAll('#flow summary')
+ function sample(box,idx,text,roll=0){
+  const tile=add(box,'div'),pic=add(tile,'span','','sample')
+  pic.style.backgroundImage='url('+kit.roll[roll]+')'
+  const n=roll?7:6
+  pic.style.backgroundSize=n*100+'% 100%';pic.style.aspectRatio='16 / 9'
+  pic.style.backgroundPosition=(idx/(n-1)*100)+'% center'
+  add(tile,'span',text)
+ }
+ function tracks(box,labels){
+  const group=add(box,'div','','tracks')
+  labels.forEach((label,j)=>{
+   let row=add(group,'span')
+   for(let i=0;i<69;i++){
+    const bar=add(row,'i'),d=Math.abs(i-29)
+    const shape=labels.length===2?(d<2?1:.08+.35*Math.abs(Math.sin(i*.3))):[i>16&&i<52?.85:.05,.17,i>16&&i<52?.15:.72][j]
+    bar.style.height=(shape*(.42+.58*Math.abs(Math.cos(i*2.5+j)))*100)+'%'
+    bar.style.background=['#ffa16d','#9ddae8','#c1a1ff'][j]
+   }
+   add(row,'b',label)
+  })
+  if(labels.length===2)add(group,'em')
+ }
+ const boxes=[...subjects].map(n=>{n.querySelector('.example')?.remove();return add(n,'div','','example')})
+ ;['A · Voice','B · Action','C · Detail','Wide'].forEach((t,i)=>sample(boxes[0],[0,4,2,1][i],t))
+ tracks(boxes[1],['Camera','Mic'])
+ ;['Setup','Insert','Return'].forEach((t,i)=>sample(boxes[2],i,t,1))
+ const compare=$('compare').firstElementChild.cloneNode(true)
+ compare.querySelector('input').remove();compare.querySelector('.line span').remove();compare.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'))
+ compare.style.setProperty('--x','50%');compare.querySelectorAll('img')[1].style.clipPath='inset(0 0 0 50%)'
+ boxes[3].append(compare)
+ preview(boxes[4],'keyword')
+ tracks(boxes[5],['Voice','Room','Music'])
+ const review=add(boxes[6],'div');preview(review,'clock');add(review,'span','Original')
+ add(boxes[6],'span','→')
+ const fixed=add(boxes[6],'div');const prevX=kit.clock.x,prevY=kit.clock.y;kit.clock.x=67;kit.clock.y=22;preview(fixed,'clock');kit.clock.x=prevX;kit.clock.y=prevY;add(fixed,'span','Repositioned')
+ ;['YouTube','X','Reels'].forEach(t=>{const out=add(boxes[7],'div','','output');img(out,data[scene][2]);add(out,'span',t)})
+}
 show()
 </script></html>

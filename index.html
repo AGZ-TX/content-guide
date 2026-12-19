@@ -6,19 +6,25 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
-    <title>Field Scout</title>
+    <title>Content Guide</title>
     <link rel="stylesheet" href="leaflet.css" />
     <link rel="stylesheet" href="maplibre-gl.css" />
-    <link rel="stylesheet" href="style.css" />
-    <script defer src="bundle.js"></script>
+    <link rel="stylesheet" href="style.css?v=4" />
+    <meta name="theme-color" content="#101110">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Content Guide">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" href="icon.svg">
+    <link rel="apple-touch-icon" href="icon180.png">
+    <script defer src="shell.js"></script>
   </head>
   <body>
     <main>
       <div id="map"></div>
       <header>
-        <button class="glass" id="search" aria-label="Search locations">
-          <i data-lucide="search"></i>Field Scout
-        </button>
+        <div id="switch"><button class="glass" id="guideButton">‹ Shots</button><button class="glass" id="search" aria-label="Search locations">
+          <i data-lucide="search"></i>Search
+        </button></div>
         <div id="clock" class="glass">
           <input aria-label="Shoot date" type="date" id="date" /><input
             aria-label="Local time"
@@ -191,5 +197,6 @@
         </div>
       </dialog>
     </main>
+    <iframe id="guide" title="Content Guide" src="guide/index.html?v=4"></iframe>
   </body>
 </html>

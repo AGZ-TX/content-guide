@@ -1178,3 +1178,10 @@ output {
     right: 300px;
   }
 }
+#guide{position:fixed;inset:0;width:100%;height:100%;border:none;z-index:2500;background:#101110}
+#guide[hidden]{display:none}
+#switch{display:flex;gap:6px}
+#switch button{font:15px Tight;padding:0 13px;border-radius:24px;min-height:43px}
+#guideButton{color:var(--gold)}
+.leaflet-control-attribution{font-size:10px!important}
+#bar:has(#radius[hidden]) #status{margin:0;padding:8px 13px}

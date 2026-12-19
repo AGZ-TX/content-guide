@@ -1,0 +1,126 @@
+{
+  "16": {
+    "name": "Cathedral Park",
+    "lat": 45.5883,
+    "lng": -122.75799,
+    "city": "Portland",
+    "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/69/St_Johns_Bridge_from_Cathedral_Park_all_-_Portland%2C_Oregon.jpg/500px-St_Johns_Bridge_from_Cathedral_Park_all_-_Portland%2C_Oregon.jpg",
+    "credit": "https://commons.wikimedia.org/wiki/File:St_Johns_Bridge_from_Cathedral_Park_all_-_Portland%2C_Oregon.jpg"
+  },
+  "24": {
+    "name": "Eastbank Esplanade",
+    "lat": 45.523718,
+    "lng": -122.666149,
+    "city": "Portland",
+    "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/82/EastbankEsplanade3.jpg/500px-EastbankEsplanade3.jpg",
+    "credit": "https://commons.wikimedia.org/wiki/File:EastbankEsplanade3.jpg"
+  },
+  "25": {
+    "name": "Lower Macleay Trail",
+    "lat": 45.53585,
+    "lng": -122.7125,
+    "city": "Portland",
+    "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6f/Forest_park_wildwood_trail_in_early_summer_P2860.jpeg/500px-Forest_park_wildwood_trail_in_early_summer_P2860.jpeg",
+    "credit": "https://commons.wikimedia.org/wiki/File:Forest_park_wildwood_trail_in_early_summer_P2860.jpeg"
+  },
+  "26": {
+    "name": "Pearl District",
+    "lat": 45.53012,
+    "lng": -122.68136,
+    "city": "Portland",
+    "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/34/Pearl_District_NW_Glisan_St.JPG/500px-Pearl_District_NW_Glisan_St.JPG",
+    "credit": "https://commons.wikimedia.org/wiki/File:Pearl_District_NW_Glisan_St.JPG"
+  },
+  "27": {
+    "name": "Aerial Tram · Lower station",
+    "lat": 45.499306,
+    "lng": -122.672578,
+    "city": "Portland",
+    "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f4/PortlandTramCar3.jpg/500px-PortlandTramCar3.jpg",
+    "credit": "https://commons.wikimedia.org/wiki/File:PortlandTramCar3.jpg"
+  },
+  "28": {
+    "name": "Alberta Arts District",
+    "lat": 45.55905,
+    "lng": -122.64286,
+    "city": "Portland",
+    "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/NE_Alberta_Street_Sticker_Urban_Art_Portland_%2817710824700%29.jpg/500px-NE_Alberta_Street_Sticker_Urban_Art_Portland_%2817710824700%29.jpg",
+    "credit": "https://commons.wikimedia.org/wiki/File:NE_Alberta_Street_Sticker_Urban_Art_Portland_%2817710824700%29.jpg"
+  },
+  "29": {
+    "name": "Pittock Mansion grounds",
+    "lat": 45.525,
+    "lng": -122.71639,
+    "city": "Portland",
+    "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/18/Rear_of_Pittock_Mansion.jpeg/500px-Rear_of_Pittock_Mansion.jpeg",
+    "credit": "https://commons.wikimedia.org/wiki/File:Rear_of_Pittock_Mansion.jpeg"
+  },
+  "30": {
+    "name": "Jamison Square area",
+    "lat": 45.5289,
+    "lng": -122.682,
+    "city": "Portland",
+    "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1c/Jamison_Square_Park_-_Portland_Oregon.jpg/500px-Jamison_Square_Park_-_Portland_Oregon.jpg",
+    "credit": "https://commons.wikimedia.org/wiki/File:Jamison_Square_Park_-_Portland_Oregon.jpg"
+  },
+  "1": {
+    "name": "Franklin Mountains · Tom Mays",
+    "lat": 31.910522,
+    "lng": -106.518182,
+    "city": "El Paso",
+    "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bd/El_Paso_Franklin_Mountains_and_Scenic_Drive_aerial.jpg/500px-El_Paso_Franklin_Mountains_and_Scenic_Drive_aerial.jpg",
+    "credit": "https://commons.wikimedia.org/wiki/File:El_Paso_Franklin_Mountains_and_Scenic_Drive_aerial.jpg"
+  },
+  "31": {
+    "name": "Scenic Drive overlook",
+    "lat": 31.78233,
+    "lng": -106.47962,
+    "city": "El Paso",
+    "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/be/El_Paso_Cityscape_%28cropped%29.jpg/500px-El_Paso_Cityscape_%28cropped%29.jpg",
+    "credit": "https://commons.wikimedia.org/wiki/File:El_Paso_Cityscape_%28cropped%29.jpg"
+  },
+  "32": {
+    "name": "San Jacinto Plaza",
+    "lat": 31.75966,
+    "lng": -106.48856,
+    "city": "El Paso"
+  },
+  "33": {
+    "name": "Santa Fe St · Arts District",
+    "lat": 31.7586,
+    "lng": -106.4903,
+    "city": "El Paso",
+    "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c8/El_Paso_streetcar_1512_on_Santa_Fe_Street%2C_2025.jpg/500px-El_Paso_streetcar_1512_on_Santa_Fe_Street%2C_2025.jpg",
+    "credit": "https://commons.wikimedia.org/wiki/File:El_Paso_streetcar_1512_on_Santa_Fe_Street%2C_2025.jpg"
+  },
+  "34": {
+    "name": "UTEP campus",
+    "lat": 31.77,
+    "lng": -106.505,
+    "city": "El Paso",
+    "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f9/UTEP_CampusBldngs1.jpg/250px-UTEP_CampusBldngs1.jpg",
+    "credit": "https://commons.wikimedia.org/wiki/File:UTEP_CampusBldngs1.jpg"
+  },
+  "35": {
+    "name": "Ysleta Mission",
+    "lat": 31.69083,
+    "lng": -106.32722,
+    "city": "El Paso",
+    "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e7/YsletaMission.JPG/330px-YsletaMission.JPG",
+    "credit": "https://commons.wikimedia.org/wiki/File:YsletaMission.JPG"
+  },
+  "36": {
+    "name": "Rio Bosque trails",
+    "lat": 31.635391,
+    "lng": -106.307762,
+    "city": "El Paso"
+  },
+  "37": {
+    "name": "Kern Place · Madeline Park",
+    "lat": 31.783,
+    "lng": -106.499,
+    "city": "El Paso",
+    "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/81/Madeline_Park_Kern_Place.jpg/500px-Madeline_Park_Kern_Place.jpg",
+    "credit": "https://commons.wikimedia.org/wiki/File:Madeline_Park_Kern_Place.jpg"
+  }
+}

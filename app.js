@@ -1,3 +1,4 @@
+import spots from "./guide/spots.json";
 import { createElement } from "lucide";
 import L from "leaflet";
 import { VectorTile } from "@mapbox/vector-tile";
@@ -86,7 +87,7 @@ let map,
   ready = false;
 let framing = false,
   skyView = true;
-const initial = L.latLng(39.7392, -104.9903);
+const initial = L.latLng(spots[16]);
 const ll = (p) => [p.lng, p.lat];
 const duration = matchMedia("(prefers-reduced-motion: reduce)").matches
   ? 0
@@ -226,7 +227,7 @@ function renderLight() {
 function spacePins() {
   if (flat || !markers.length) return;
   const visible = [];
-  const selected = places.indexOf(picked) + 1;
+  const selected = Math.max(0,places.indexOf(picked) + (guideId==null?1:0));
   const ordered = [
     markers[selected],
     ...markers.filter((m, i) => i !== selected),
@@ -336,8 +337,8 @@ try {
   $("map").replaceChildren();
   map = L.map("map", { zoomControl: false }).setView(initial, 14);
   flat = { sun: L.layerGroup().addTo(map), base: L.layerGroup().addTo(map) };
-  L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png", {
-    attribution: "© OpenStreetMap · CARTO · OpenFreeMap · Mapzen",
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    attribution: '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a> · OpenFreeMap · Mapzen',
   }).addTo(map);
   for (const id of ["north", "tilt", "theme"]) $(id).hidden = true;
   map.on("click", (e) => {
@@ -348,7 +349,7 @@ try {
   });
 }
 function focusOn(p, opts = {}) {
-  if (flat) map.panTo(p);
+  if (flat) map.setView(p,opts.zoom || map.getZoom(),{animate:false});
   else map.easeTo({ center: ll(p), padding: padding(), duration, ...opts });
 }
 function pin(p, el) {
@@ -428,7 +429,11 @@ const kinds = new Set(
     " ",
   ),
 );
-async function scout(p) {
+let guideId = null;
+async function scout(p, sceneId = null) {
+  guideId = sceneId;
+  $("radius").hidden = sceneId != null;
+  const spot = spots[sceneId];
   p = p.wrap();
   if (Math.abs(p.lat) > 80) {
     $("status").textContent = "Choose a point between 80° S and 80° N";
@@ -466,20 +471,26 @@ async function scout(p) {
   here.style.setProperty("--accent", "#fff");
   here.textContent = "◎";
   here.ariaLabel = "Starting point";
-  const start = { p, name: "Starting point" };
+  const start = { p, name: spot?.name || "Starting point", sceneId };
   here.onclick = (e) => {
     e.stopPropagation();
     choose(start);
     focusOn(p);
   };
-  pin(p, here);
+  if (!spot) pin(p, here);
   $("list").replaceChildren();
   $("status").textContent = "Searching…";
-  choose({ p, name: "Starting point" });
+  choose(start);
   const bounds = p.toBounds(r * 2),
     lo = project(bounds.getNorthWest(), 14).divideBy(256).floor(),
     hi = project(bounds.getSouthEast(), 14).divideBy(256).floor();
   const targets = (landmarks = []);
+  if (spot) {
+    const rows = Object.entries(spots).filter(([,v])=>v.city===spot.city)
+      .map(([key,v])=>({p:L.latLng(v),name:v.name,kind:"shot",sceneId:Number(key),d:p.distanceTo(L.latLng(v))}))
+      .sort((a,b)=>a.d-b.d);
+    renderPlaces(rows, false, current, true);
+  }
   const found = new Map(),
     jobs = [];
   let failed = 0,
@@ -489,7 +500,7 @@ async function scout(p) {
       await (await fetchData("https://tiles.openfreemap.org/planet")).json()
     ).tiles[0];
   } catch {
-    if (current === run) $("status").textContent = "Map unavailable";
+    if (current === run && !spot) $("status").textContent = "Map unavailable";
     return;
   }
   for (let x = lo.x; x <= hi.x; x++)
@@ -534,10 +545,15 @@ async function scout(p) {
   }
   await Promise.all(Array.from({ length: 6 }, worker));
   if (current !== run) return;
-  places = [...found.values()].sort((a, b) => a.d - b.d).slice(0, 12);
+  if (spot) return;
+  renderPlaces([...found.values()].sort((a, b) => a.d - b.d).slice(0, 12),failed,current,false);
+}
+function renderPlaces(rows,failed,current,curated) {
+  places = rows;
   $("status").textContent =
     (places.length ? places.length + " nearby" : "No locations") +
     (failed ? " · partial results" : "");
+  if(curated) $("status").textContent=spots[guideId].city+" · 8 spots";
   places.forEach((row, i) => {
     const btn = (row.btn = document.createElement("button")),
       num = document.createElement("i"),
@@ -554,7 +570,13 @@ async function scout(p) {
     num.textContent = i + 1;
     sub.textContent =
       row.kind.replaceAll("_", " ") + " · " + Math.round(row.d) + " m";
-    btn.append(aerial(row.p, 17), num, name, sub);
+    const background = curated ? el("div","","aerial") : aerial(row.p,17);
+    if(curated){
+      background.replaceChildren();
+      background.style.background = "url(guide/assets/"+row.sceneId+".webp?grade=2) 99% 99% / 202% 202%";
+      sub.textContent = "Shot guide";
+    }
+    btn.append(background, num, name, sub);
     $("list").append(btn);
     const el = (row.pin = document.createElement("button"));
     el.className = "pin";
@@ -565,8 +587,13 @@ async function scout(p) {
     btn.onclick = el.onclick = (e) => {
       e.stopPropagation();
       panels(false);
+      if(curated) {
+        if (picked===row) { openGuide(row.sceneId); return; }
+        scout(row.p,row.sceneId);
+        return;
+      }
       choose(row);
-      inspect(row);
+      if(!curated) inspect(row);
       $("list").scrollTo({
         left: btn.offsetLeft - 16,
         behavior: duration ? "smooth" : "instant",
@@ -1376,6 +1403,15 @@ async function inspect(row) {
   $("title").textContent = $("photoTitle").textContent = row.name;
   $("showPhotos").classList.remove("hasPhotos");
   $("gallery").replaceChildren(aerial(p, 17), aerial(p, 15));
+  const ref=spots[row.sceneId];
+  if(ref?.photo){
+    const link=el('a'), img=el('img');
+    link.href=ref.credit; link.target='_blank';link.rel='noreferrer';
+    img.alt=ref.name; img.onerror=()=>link.remove();
+    img.onload=()=>$("showPhotos").classList.add("hasPhotos");
+    img.src=ref.photo;link.append(img,el('span','Area · Commons ↗'));
+    $("gallery").prepend(link);
+  }
   $("street").href =
     "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=" +
     p.lat +
@@ -1482,4 +1518,36 @@ async function inspect(row) {
   );
   activate(prior || choices[0], !!prior);
 }
-scout(initial);
+const guide=$("guide");
+function openGuide(id) {
+  guide.hidden=false;
+  if(history.state?.map)history.back();
+  document.querySelector('main').inert=true;
+  guide.contentWindow.postMessage({type:'select',id},location.origin);
+  guide.focus();
+}
+$("guideButton").onclick=()=>openGuide(guideId);
+document.querySelector('main').inert=true;
+window.addEventListener('message',e=>{
+  if(e.origin!==location.origin || e.source!==guide.contentWindow || e.data?.type!=='map')return;
+  window.showMap(e.data.id);
+});
+window.showMap=(id)=>{
+  if(!history.state?.map)history.pushState({map:true},'','#map');
+  guide.hidden=true;
+  document.querySelector('main').inert=false;
+  panels(false);
+  if(spots[id] && guideId!==id) scout(L.latLng(spots[id]),id);
+  else if(!origin) scout(initial,16);
+  else if (spots[id]) focusOn(L.latLng(spots[id]),{zoom:15.1});
+  map.resize?.(); map.invalidateSize?.();
+  $("guideButton").focus({preventScroll:true});
+};
+
+window.addEventListener('popstate',()=>{
+ if(history.state?.map)window.showMap(guideId)
+ else if(guide.hidden){
+  if(framing)exitShot(false);
+  openGuide(guideId)
+ }
+})

@@ -57,10 +57,10 @@ import {extraStops,mission,scenery,hearts} from '../missions.js'
 test('City and day trip maps have independent missions with references and scenery scores',()=>{
   const stops={...JSON.parse(readFileSync(new URL('./spots.json',import.meta.url))),...extraStops}
   const rows=Object.values(stops)
-  for(const city of ['Portland','El Paso'])assert.equal(rows.filter(s=>s.city===city).length,60)
+  for(const city of ['Portland','El Paso'])assert.equal(rows.filter(s=>s.city===city).length,city==='Portland'?80:60)
   for(const city of ['Portland trips','El Paso trips'])assert.equal(rows.filter(s=>s.city===city&&s.area).length,24)
-  assert.equal(new Set(rows.map(s=>s.name)).size,168)
-  assert.equal(new Set(rows.map(s=>s.lat+','+s.lng)).size,168)
+  assert.equal(new Set(rows.map(s=>s.name)).size,188)
+  assert.equal(new Set(rows.map(s=>s.lat+','+s.lng)).size,188)
   const prompts=new Set()
   for(const [id,s] of Object.entries(stops)){
     const row={sceneId:Number(id)}
@@ -76,7 +76,7 @@ test('City and day trip maps have independent missions with references and scene
     assert.ok(Number.isInteger(score)&&score>=1&&score<=5)
     assert.equal(hearts(score).length,5)
   }
-  assert.equal(prompts.size,672)
+  assert.equal(prompts.size,752)
   assert.equal(hearts(scenery(null,'Coffee')),'♥♡♡♡♡')
   for(const [id,spot] of Object.entries(stops))if(/book/i.test(spot.name))assert.ok(scenery(id)<=2)
 })

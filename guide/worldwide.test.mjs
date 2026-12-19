@@ -26,3 +26,23 @@ test('local prompts and checklist follow the venue, independent of its reference
   assert.equal(mission({...row,p:{lat:40,lng:5}},done).count,0)
   assert.match(mission({...row,kind:'library',category:'Culture'},{}).tasks[2],/page/)
 })
+
+import {spread,mapFeature} from '../worldwide.js'
+test('Wide views mix cities across the screen and keep one pin per cluster',()=>{
+  const rows=Array.from({length:100},(_,i)=>({name:'City '+i,x:60+i/2,y:60,priority:10,region:true}))
+  rows.push({name:'Across the river',x:310,y:390,priority:11,region:true},
+    {name:'Offscreen',x:460,y:50,priority:10,region:true})
+  assert.deepEqual(spread(rows,390,500).map(r=>r.name).slice(1),['Across the river'])
+  const pair=[{x:60,y:60,priority:2,name:'shop'},{x:66,y:66,priority:0,name:'featured'}]
+  assert.equal(spread(pair,390,500)[0].name,'featured')
+})
+test('City labels drill down, named public venues become missions',()=>{
+  const lookup=kind=>kind==='cafe'?'Coffee':undefined
+  const city=mapFeature('place',{class:'city',name:'東京','name:en':'Tokyo'},lookup)
+  assert.equal(city.name,'Tokyo')
+  assert.ok(city.region)
+  assert.equal(mapFeature('place',{class:'state',name:'Oregon'},lookup),undefined)
+  assert.equal(mapFeature('poi',{class:'cafe',name:'Cafe',access:'private'},lookup),undefined)
+  assert.equal(mapFeature('poi',{class:'cafe',name:'Cafe'},lookup).category,'Coffee')
+  assert.equal(mapFeature('mountain_peak',{name:'Tabor'},lookup).category,'Views')
+})

@@ -1,3 +1,5 @@
+import {crowd} from './crowds.js'
+let day,hour
 const $=id=>document.getElementById(id)
 const scenes=[
  ['Café',
@@ -80,7 +82,7 @@ function stop(){
  $('progress').getAnimations().forEach(a=>a.cancel());show(shot)
 }
 function select(s,first=0){
- stop();scene=s;placeCard();active('scenes',order.indexOf(s));$('roll').replaceChildren()
+ stop();match=null;scene=s;placeCard();active('scenes',order.indexOf(s));$('roll').replaceChildren()
  roles.forEach((role,i)=>{
   const b=button('roll','',()=>{stop();show(i)})
   b.innerHTML='<div class="shot"><div class="photo"></div></div><div><small>'+role+'</small>'+scenes[s][i+1][0]+'</div>'
@@ -200,14 +202,19 @@ groups.forEach(([title],i)=>button('filters',title,()=>browse(i)))
 $('places').onclick=()=>{stop();browse(groups.findIndex(g=>g[1].includes(scene)));picker.showModal()}
 picker.querySelector('button').onclick=()=>picker.close()
 
-let spots={}
+let spots={},match=null
 function placeCard(){
- const p=spots[scene]
+ const p=match||spots[scene]
  $('mapTop').disabled=!navigator.onLine
  $('mapTop').textContent=navigator.onLine?'Map':'Offline'
  $('placeCard').hidden=!p
  if(!p)return
  $('destination').textContent=p.name
+ const local=new Intl.DateTimeFormat('en-CA',{timeZone:p.city==='Portland'?'America/Los_Angeles':'America/Denver',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())
+ const weekday=new Date((day||local)+'T12:00').getDay()||7
+ const h=hour?parseInt(hour,10):16
+ const rating=crowd(scene,p.category,weekday,h)
+ $('expected').textContent='Est. crowd '+rating.stars+' · '+(h%12||12)+(h>=12?' PM':' AM')
  $('onMap').textContent=navigator.onLine?'View map':'Copy coordinates'
  $('pano').hidden=!navigator.onLine
  $('pano').href='https://www.google.com/maps/@?api=1&map_action=pano&viewpoint='+p.lat+','+p.lng
@@ -222,7 +229,7 @@ function placeCard(){
 async function openMap(){
  stop()
  if(!navigator.onLine){
-  const pt=spots[scene]
+  const pt=match||spots[scene]
   if(pt){
    const label=pt.lat+', '+pt.lng
    try{await navigator.clipboard.writeText(label);$('onMap').textContent='Copied'}catch{$('onMap').textContent=label}
@@ -230,12 +237,15 @@ async function openMap(){
   return
  }
  if(parent===window){location.href='../';return}
- parent.postMessage({type:'map',id:spots[scene]?scene:null},location.origin)
+ parent.postMessage({type:'map',id:!match&&spots[scene]?scene:null},location.origin)
 }
 $('mapTop').onclick=$('onMap').onclick=openMap
 window.addEventListener('message',e=>{
  if(e.source!==parent||e.origin!==location.origin||e.data?.type!=='select')return
  if(Number.isInteger(e.data.id)&&scenes[e.data.id]&&scene!==e.data.id)select(e.data.id)
+ day=e.data.day;hour=e.data.hour
+ match=e.data.match||null
+ placeCard()
  window.scrollTo(0,0)
 })
 select(scene,shot)
@@ -262,7 +272,7 @@ $('install').onclick=()=>parent.postMessage({type:'install'},location.origin)
 parent.postMessage({type:'ready'},location.origin)
 $('real').onclick=e=>{
  e.preventDefault()
- const p=spots[scene],d=$('locationPhoto')
+ const p=match||spots[scene],d=$('locationPhoto')
  $('credit').href=p.credit
  d.querySelector('img').src=p.photo
  d.querySelector('img').alt=p.name

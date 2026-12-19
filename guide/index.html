@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="preload" as="script" href="places.js?v=4"><link rel="preload" as="script" href="app.js?v=4">
+<link rel="preload" as="script" href="places.js?v=6"><link rel="modulepreload" href="app.js?v=6">
 <title>Content Guide · Vlog shots</title>
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=6">
 </head><body>
 <header><strong><svg width="30" height="26" viewBox="0 0 30 26" fill="none" stroke="currentColor" stroke-width="2.7"><path d="M2 10V3h8m10 0h8v7m0 6v7h-8m-10 0H2v-7"/><circle cx="15" cy="13" r="4" fill="currentColor"/></svg>Content Guide</strong><button id="mapTop" disabled>Map</button><button id="check">List <span id="count"></span></button></header>
 <main>
@@ -25,7 +25,7 @@
 </section>
 <section id="placeCard" hidden>
 <a id="real" target="_blank" rel="noreferrer"><img id="actual" alt=""><small>Area photo</small></a>
-<div><h2 id="destination"></h2><div class="ways"><button id="onMap">View map</button><a target="_blank" rel="noreferrer" id="pano">Street View ↗</a></div></div>
+<div><h2 id="destination"></h2><div id="expected"></div><div class="ways"><button id="onMap">View map</button><a target="_blank" rel="noreferrer" id="pano">Street View ↗</a></div></div>
 </section>
 <dialog id="locationPhoto"><div class="top"><a target="_blank" rel="noreferrer" id="credit">Wikimedia Commons ↗</a><button aria-label="Close photo">×</button></div><img alt=""></dialog>
 <section class="lesson">
@@ -36,4 +36,4 @@
 </main>
 <dialog><div class="top"><h2>Shoot list</h2><button id="close" aria-label="Close">×</button></div><div id="list"></div><button id="reset">Reset scene</button><div id="storage" role="status"></div><button id="install" hidden>Install Content Guide</button></dialog>
 <dialog id="picker"><div class="top"><h2>All places</h2><button aria-label="Close places">×</button></div><div id="groups"></div></dialog>
-<script src="places.js?v=4"></script><script src="app.js?v=4"></script></body></html>
+<script src="places.js?v=6"></script><script type="module" src="app.js?v=6"></script></body></html>

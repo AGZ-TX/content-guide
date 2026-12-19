@@ -8,7 +8,7 @@
     />
     <title>Content Guide</title>
     <link rel="stylesheet" href="maplibre-gl.css" />
-    <link rel="stylesheet" href="style.css?v=4" />
+    <link rel="stylesheet" href="style.css?v=6" />
     <meta name="theme-color" content="#101110">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Content Guide">
@@ -66,28 +66,11 @@
       <section id="tray">
         <button id="handle" aria-label="Toggle locations"></button>
         <div id="tools">
-          <div id="bar">
-            <select id="radius" class="glass" aria-label="Search radius">
-              <option value="500">500 m</option>
-              <option value="1500" selected>1.5 km</option>
-              <option value="3000">3 km</option></select
-            ><span id="status" role="status"></span>
-          </div>
-          <button class="glass" id="preview">
-            <i data-lucide="aperture"></i> Frame shot
-          </button>
+          <button id="filterButton" aria-haspopup="dialog"><span id="filterLabel">Places</span><i data-lucide="chevron-down"></i></button>
+          <button id="preview"><i data-lucide="aperture"></i>Frame shot</button>
+          <a id="directions" target="_blank" rel="noreferrer" aria-label="Directions"><i data-lucide="navigation"></i></a>
         </div>
-        <div id="light" class="glass">
-          <div><strong id="place"></strong><span id="shade"></span></div>
-          <div id="side"></div>
-          <a
-            id="directions"
-            target="_blank"
-            rel="noreferrer"
-            aria-label="Directions"
-            ><i data-lucide="navigation"></i
-          ></a>
-        </div>
+        <span id="status" role="status"></span>
         <div id="list"></div>
       </section>
       <dialog>
@@ -105,6 +88,16 @@
             required
           /><output id="zone"></output><button id="submit">Scout</button>
         </form>
+      </dialog>
+      <dialog id="filtersPanel">
+        <div class="heading"><strong>Places</strong><button id="filterClose" aria-label="Close filters">×</button></div>
+        <div id="categories" aria-label="Location types"></div>
+        <div class="rangeRow"><label for="radius">Nearby</label>
+        <select id="radius" class="glass" aria-label="Search radius">
+           <option value="500">500 m</option><option value="1500" selected>1.5 km</option><option value="3000">3 km</option>
+        </select></div>
+        <strong id="place"></strong><div class="rangeRow"><span id="shade"></span><div id="side"></div></div>
+        <div id="forecast"></div>
       </dialog>
       <section id="studio" hidden aria-label="Frame shot">
         <svg id="beam" aria-hidden="true">
@@ -196,6 +189,6 @@
         </div>
       </dialog>
     </main>
-    <iframe id="guide" title="Content Guide" src="guide/index.html?v=4"></iframe>
+    <iframe id="guide" title="Content Guide" src="guide/index.html?v=6"></iframe>
   </body>
 </html>

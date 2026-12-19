@@ -1,3 +1,4 @@
+import { crowd } from "./guide/crowds.js";
 import spots from "./guide/spots.json";
 import { createElement } from "lucide";
 
@@ -11,7 +12,7 @@ import { styleFor, peakImage, seasonal, THEMES, landColor } from "./terrain.js";
 import {
   createIcons,
   Aperture,
-  ChevronLeft,
+  ChevronLeft, ChevronDown,
   ChevronRight,
   Images,
   Layers,
@@ -46,7 +47,7 @@ const $ = (id) => document.getElementById(id),
 createIcons({
   icons: {
     Aperture,
-    ChevronLeft,
+    ChevronLeft, ChevronDown,
     ChevronRight,
     Images,
     Layers,
@@ -225,7 +226,7 @@ function renderLight() {
 function spacePins() {
   if (!markers.length) return;
   const visible = [];
-  const selected = Math.max(0,places.indexOf(picked) + (guideId==null?1:0));
+  const selected = Math.max(0,places.indexOf(picked) + (filter==="Shots"?0:1));
   const ordered = [
     markers[selected],
     ...markers.filter((m, i) => i !== selected),
@@ -358,6 +359,14 @@ async function choose(item) {
     $("shade").textContent = "Invalid local time";
     return;
   }
+  for(const row of places){
+    const rating=crowd(row.sceneId,row.category,date.weekday,date.hour)
+    row.rating.textContent=rating.stars
+    row.level.textContent="Crowd · "+rating.label
+    row.rating.ariaLabel='Estimated foot traffic '+rating.n+' out of 5'
+  }
+  const score=crowd(item.sceneId,item.category,date.weekday,date.hour)
+  $("forecast").textContent='Estimated foot traffic · '+score.label+' '+score.stars
   $("scrub").value = date.hour * 60 + date.minute;
   const { azimuth: a, altitude: h } = getPosition(
     date.toJSDate(),
@@ -375,6 +384,7 @@ async function choose(item) {
     side.prepend(symbol("sun"));
     let turn = 1;
     side.onclick = () => {
+      $("filtersPanel").close();
       aim = null;
       setPreview();
       renderLight();
@@ -400,18 +410,83 @@ async function choose(item) {
   if (blocked && h > 0) $("shade").textContent = "Possible shade";
   if (framing) syncTime(blocked);
 }
-const kinds = new Set(
-  "park garden viewpoint peak beach nature_reserve picnic_site marina pier artwork fountain monument memorial waterfall recreation_ground marketplace".split(
-    " ",
-  ),
-);
+const categories = {
+  'Coffee': 'cafe coffee coffee_shop bakery tea ice_cream',
+  'Culture': 'museum theatre cinema gallery arts_centre arts_center library performing_arts music_venue concert_hall planetarium aquarium',
+  'Art': 'artwork fountain monument memorial mural sculpture statue installation public_art',
+  'Design': 'attraction tower lighthouse castle church cathedral chapel historic ruins university college town_hall townhall courthouse place_of_worship temple synagogue mosque hotel conference_centre',
+  'Shopping': 'marketplace mall books bookshop music records department_store shopping_centre shopping_mall vintage clothes',
+  'Fitness': 'fitness_centre fitness_station gym climbing sports_centre stadium swimming_pool pitch track skatepark running tennis basketball soccer',
+  'Food': 'restaurant pub bar food_court fast_food brewery winery biergarten deli',
+  'Transit': 'station tram_stop railway train_station ferry_terminal subway_entrance bus_station aerialway halt funicular',
+  'Water': 'beach marina pier waterfall waterfront harbour dock lake',
+  'Views': 'viewpoint peak mountain_peak observation_tower',
+  'Parks': 'park garden picnic_site nature_reserve recreation_ground national_park botanical_garden'
+};
+const lookup=new Map(Object.entries(categories).flatMap(([label,kinds])=>kinds.split(' ').map(k=>[k,label])));
+function groupOf(kind,base){
+  return lookup.get(kind)||lookup.get(base);
+}
+function variety(rows){
+  const pools=new Map()
+  for(const row of rows){
+    if(!pools.has(row.category))pools.set(row.category,[])
+    pools.get(row.category).push(row)
+  }
+  const result=[]
+  for(let n=0;n<4;n++){
+    for(const [category,items] of pools){
+      if(items[n] && (category!=='Parks'||n===0))result.push(items[n])
+    }
+  }
+  return result.slice(0,14)
+}
+let pool=[],cityRows=[],filter='Mix',loaded=false,partial=false;
+function displayCategory(category){
+  filter=category;
+
+  $('filterLabel').textContent=filter==='Shots'?spots[guideId].city:filter==='Mix'?'Nearby':filter
+  const curated=filter==='Shots';
+  const rows=curated?cityRows:filter==='Mix'?variety(pool):pool.filter(r=>r.category===filter).slice(0,20);
+  markers.forEach(m=>m.remove());markers=[];
+  $('list').replaceChildren();
+  const controls=$('categories')
+  controls.replaceChildren();
+  const labels=[...(cityRows.length?['Shots']:[]),'Mix',...Object.keys(categories).filter(k=>pool.some(r=>r.category===k))]
+  for(const key of labels){
+    const b=el('button',key,'glass')
+    b.setAttribute('aria-pressed',String(key===filter))
+    b.onclick=()=>{$('filtersPanel').close();displayCategory(key)}
+    controls.append(b)
+  }
+  const on=controls.querySelector('[aria-pressed=true]')
+  if(on)controls.scrollLeft+=on.getBoundingClientRect().left-controls.getBoundingClientRect().left-controls.clientWidth/2+on.offsetWidth/2
+  $('radius').hidden=false
+  if(!curated){
+    const here=el('button','◎','pin')
+    here.style.setProperty('--accent','#fff')
+    here.ariaLabel='Starting point'
+    here.onclick=e=>{e.stopPropagation();choose({p:origin,name:'Starting point'});focusOn(origin)}
+    pin(origin,here)
+  }
+  renderPlaces(rows,partial,run,curated)
+  if(!rows.length){
+    choose({p:origin,name:'Starting point'})
+    $('status').textContent=!loaded?'Searching…':partial?'Map unavailable':'Try a wider area'
+  }
+  if(rows.length&&!curated)focusOn(rows[0].p,{duration:0})
+  if(curated&&picked?.p)focusOn(picked.p,{duration:0})
+  $('list').scrollLeft=0
+}
 let guideId = null;
 async function scout(p, sceneId = null) {
   guideId = sceneId;
-  $("radius").hidden = sceneId != null;
+  pool=[];cityRows=[];loaded=false;partial=false;filter=sceneId==null?'Mix':'Shots';
+
   const spot = spots[sceneId];
   p = p.wrap();
   if (Math.abs(p.lat) > 80) {
+    $("status").hidden=false;
     $("status").textContent = "Choose a point between 80° S and 80° N";
     return;
   }
@@ -429,38 +504,26 @@ async function scout(p, sceneId = null) {
     $("date").value = DateTime.now().setZone(zone).toISODate();
     $("time").value = "16:00";
   }
-    focusOn(p, {
-      zoom: spot ? 14.7 : 15.1 + Math.log2(1500 / r),
-      duration:
-        current === 1 || latLng(map.getCenter()).distanceTo(p) > 10000
-          ? 0
-          : duration,
-    });
+  const zoom=spot ? 14.7 : 15.1 + Math.log2(1500 / r)
+  const far=current===1 || map.getCenter().distanceTo(p)>10000
+  if(far) {
+    map.stop()
+    map.jumpTo({center:ll(p),zoom,padding:padding(),pitch:50})
+    height(p).then(h=>{
+      if(run!==current||h==null||framing||map.isMoving()||map.getCenter().distanceTo(p)>50)return
+      map.jumpTo({center:ll(p),zoom,padding:padding(),pitch:50,elevation:h*1.3})
+    })
+  } else focusOn(p,{zoom})
   $("center").hidden = true;
-  const here = document.createElement("button");
-  here.className = "pin";
-  here.style.setProperty("--accent", "#fff");
-  here.textContent = "◎";
-  here.ariaLabel = "Starting point";
-  const start = { p, name: spot?.name || "Starting point", sceneId };
-  here.onclick = (e) => {
-    e.stopPropagation();
-    choose(start);
-    focusOn(p);
-  };
-  if (!spot) pin(p, here);
-  $("list").replaceChildren();
-  $("status").textContent = "Searching…";
-  choose(start);
   const lo=tile(offset(p,315,r*Math.SQRT2),14),
         hi=tile(offset(p,135,r*Math.SQRT2),14);
   const targets = (landmarks = []);
   if (spot) {
-    const rows = Object.entries(spots).filter(([,v])=>v.city===spot.city)
+    cityRows = Object.entries(spots).filter(([,v])=>v.city===spot.city)
       .map(([key,v])=>({p:latLng(v),name:v.name,kind:"shot",sceneId:Number(key),d:p.distanceTo(latLng(v))}))
       .sort((a,b)=>a.d-b.d);
-    renderPlaces(rows, false, current, true);
   }
+  displayCategory(filter)
   const found = new Map(),
     jobs = [];
   let failed = 0,
@@ -470,7 +533,7 @@ async function scout(p, sceneId = null) {
       await (await fetchData("https://tiles.openfreemap.org/planet")).json()
     ).tiles[0];
   } catch {
-    if (current === run && !spot) $("status").textContent = "Map unavailable";
+    if(current===run){loaded=true;partial=true;if(filter!=="Shots")displayCategory(filter)}
     return;
   }
   for (let x = lo.x; x <= hi.x; x++)
@@ -492,12 +555,13 @@ async function scout(p, sceneId = null) {
             const f = l.feature(i),
               props = f.properties,
               name = props["name:en"] || props.name,
-              kind = props.subclass || props.class || key;
+              kind = props.subclass || props.class || key,
+              category = groupOf(kind,props.class) || (key==="park"?"Parks":key==="mountain_peak"?"Views":null);
             if (
               f.type !== 1 ||
               !name ||
               ["private", "no"].includes(props.access) ||
-              (key === "poi" && !kinds.has(kind))
+              !category
             )
               continue;
             const [lng, lat] = f.toGeoJSON(x, y, 14).geometry.coordinates;
@@ -505,7 +569,7 @@ async function scout(p, sceneId = null) {
             const q = latLng(lat, lng),
               d = p.distanceTo(q);
             if (d <= r && d < (found.get(name)?.d ?? Infinity))
-              found.set(name, { p: q, name, d, kind });
+              found.set(name, { p: q, name, d, kind, category });
           }
         }
       } catch {
@@ -515,11 +579,21 @@ async function scout(p, sceneId = null) {
   }
   await Promise.all(Array.from({ length: 6 }, worker));
   if (current !== run) return;
-  if (spot) return;
-  renderPlaces([...found.values()].sort((a, b) => a.d - b.d).slice(0, 12),failed,current,false);
+  pool=[...found.values()].sort((a,b)=>a.d-b.d);
+  loaded=true;partial=failed>0;
+  if(!framing && filter!=="Shots")displayCategory(filter);
+  else if(filter==="Shots"){
+    const bar=$("categories")
+    for(const key of Object.keys(categories).filter(k=>pool.some(r=>r.category===k))){
+      const b=el("button",key,"glass")
+      b.onclick=()=>{$('filtersPanel').close();displayCategory(key)}
+      bar.append(b)
+    }
+  }
 }
 function renderPlaces(rows,failed,current,curated) {
   places = rows;
+  $("status").hidden=places.length>0;
   $("status").textContent =
     (places.length ? places.length + " nearby" : "No locations") +
     (failed ? " · partial results" : "");
@@ -529,24 +603,29 @@ function renderPlaces(rows,failed,current,curated) {
       num = document.createElement("i"),
       sub = document.createElement("small"),
       name = document.createElement("b");
-    const color = /park|garden|nature/.test(row.kind)
+    const color = ({Coffee:"#f2c493",Fitness:"#ff9c96",Transit:"#83c1ff",Culture:"#ccb4ff",Shopping:"#ffadd6",Design:"#ffc25c",Art:"#ce9eff",Food:"#ff9866"})[row.category] || (/park|garden|nature/.test(row.kind)
       ? "#4fd18b"
       : /water|lake|pier|beach/.test(row.kind)
         ? "#65c8ff"
         : /artwork|monument/.test(row.kind)
           ? "#ad9aff"
-          : "#ff965e";
+          : "#ff965e");
     name.textContent = row.name;
     num.textContent = i + 1;
     sub.textContent =
-      row.kind.replaceAll("_", " ") + " · " + Math.round(row.d) + " m";
+      row.category + " · " + Math.round(row.d) + " m";
     const background = curated ? el("div","","aerial") : aerial(row.p,17);
     if(curated){
       background.replaceChildren();
       background.style.background = "url(guide/assets/"+row.sceneId+".webp?grade=2) 99% 99% / 202% 202%";
-      sub.textContent = "Shot guide";
+      sub.hidden = true;
     }
-    btn.append(background, num, name, sub);
+    const info=el("div","","info"),foot=el("div","","traffic")
+    row.rating=el("span","","stars")
+    row.level=el("span","","level")
+    foot.append(row.rating,row.level)
+    info.append(name,sub,foot)
+    btn.append(background,num,info);
     $("list").append(btn);
     const pinNode = (row.pin = document.createElement("button"));
     pinNode.className = "pin";
@@ -562,8 +641,9 @@ function renderPlaces(rows,failed,current,curated) {
         scout(row.p,row.sceneId);
         return;
       }
+      if(picked===row){inspect(row);return}
       choose(row);
-      if(!curated) inspect(row);
+      focusOn(row.p);
       $("list").scrollTo({
         left: btn.offsetLeft - 16,
         behavior: duration ? "smooth" : "instant",
@@ -611,6 +691,7 @@ $("gps").onclick = () => {
   navigator.geolocation.getCurrentPosition(
     ({ coords: c }) => scout(latLng(c.latitude, c.longitude)),
     () => {
+      $("status").hidden=false;
       $("status").textContent = "Location unavailable";
     },
     { timeout: 12000 },
@@ -620,7 +701,9 @@ $("center").onclick = () => {
   panels(false);
   scout(latLng(map.getCenter()));
 };
-$("radius").onchange = () => scout(origin);
+$("radius").onchange = () => { $("filtersPanel").close(); scout(origin); };
+$("filterButton").onclick=()=>$("filtersPanel").showModal();
+$("filterClose").onclick=()=>$("filtersPanel").close();
 $("date").onchange = $("time").onchange = () => choose(picked);
 $("scrub").oninput = (e) => {
   const n = +e.target.value;
@@ -1463,11 +1546,22 @@ async function inspect(row) {
   activate(prior || choices[0], !!prior);
 }
 const guide=$("guide");
+function matchScene(row) {
+  if (row.kind==='fitness_station') return 20;
+  if (row.kind==='books'||row.kind==='bookshop') return 9;
+  if (row.kind==='beach') return 10;
+  if (row.kind==='museum') return 8;
+  if (row.kind==='hotel') return 7;
+  if (row.category==='Views') return row.p.lat>40 ? 29 : 31;
+  return {Coffee:0,Shopping:9,Fitness:5,Transit:3,Food:26,Art:28,Culture:19,
+    Design:34,Water:15,Parks:17}[row.category];
+}
 function openGuide(id) {
   guide.hidden=false;
   if(history.state?.map)history.back();
   document.querySelector('main').inert=true;
-  guide.contentWindow.postMessage({type:'select',id},location.origin);
+  const match=picked?.category ? {name:picked.name,lat:picked.p.lat,lng:picked.p.lng,category:picked.category} : null;
+  guide.contentWindow.postMessage({type:'select',id:match?matchScene(picked):id,match,day:$('date').value,hour:$('time').value},location.origin);
   guide.focus();
 }
 $("guideButton").onclick=()=>openGuide(guideId);
@@ -1481,7 +1575,7 @@ window.showMap=(id)=>{
   guide.hidden=true;
   document.querySelector('main').inert=false;
   panels(false);
-  if(spots[id] && guideId!==id) scout(latLng(spots[id]),id);
+  if(spots[id] && (guideId!==id||filter!=="Shots")) scout(latLng(spots[id]),id);
   else if(!origin) scout(initial,16);
   else if (spots[id]) focusOn(latLng(spots[id]),{zoom:14.7});
   map.resize();
@@ -1489,7 +1583,7 @@ window.showMap=(id)=>{
 };
 
 window.addEventListener('popstate',()=>{
- if(history.state?.map)window.showMap(guideId)
+ if(history.state?.map)window.showMap(null)
  else if(guide.hidden){
   if(framing)exitShot(false);
   openGuide(guideId)

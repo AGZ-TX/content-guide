@@ -1184,3 +1184,43 @@ output {
 #guideButton{color:var(--gold)}
 
 #bar:has(#radius[hidden]) #status{margin:0;padding:8px 13px}
+#categories{display:flex;gap:6px;overflow:auto;scrollbar-width:none;padding:0 12px 9px;touch-action:pan-x;overscroll-behavior:contain}
+#categories button{flex:none;padding:0 14px;min-height:38px;border-radius:24px;font:14px Tight}
+#categories button[aria-pressed=true]{background:#ffda62;color:#151515}
+
+/* Compact place drawer */
+#tray{max-width:880px;margin:auto;padding-top:16px;isolation:isolate}
+#tray:before{content:"";position:absolute;inset:0 0 calc(0px - var(--bottom));border-radius:22px 22px 0 0;z-index:-1;background:color-mix(in srgb,var(--bg) 89%,transparent);backdrop-filter:blur(22px);pointer-events:auto}
+#handle:before{height:4px;width:32px;background:var(--dim);opacity:.55}
+#tools{margin:0 10px 5px 18px;max-width:none;gap:4px}
+#filterButton{font:17px Tight;gap:5px;flex:none}
+#filterButton svg{width:16px;color:var(--dim)}
+#preview{margin-left:auto;color:var(--gold);padding:0 8px;min-height:44px;gap:6px}
+#directions{background:none;color:var(--text)}
+#list:not(:empty){display:flex;position:static;width:auto;padding:0 14px;scroll-padding:14px}
+#list button{display:flex;align-items:center;justify-content:start;width:min(78vw,310px);height:98px;padding:7px;gap:12px;border:1px solid var(--line);color:var(--text);text-shadow:none;box-shadow:none;border-radius:15px;background:var(--bg)}
+#list button[aria-pressed=true]{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 5%,var(--bg))}
+#list .aerial{position:relative;inset:auto;flex:none;width:82px;height:82px;border-radius:10px}
+#list .aerial:after{display:none}
+#list .aerial span{inset:auto 0 0 auto;font-size:9px}
+#list button>i{position:absolute!important;left:12px;top:12px;width:22px;height:22px;font:12px Geist}
+#list .info{min-width:0;display:grid;gap:4px}
+#list b{line-height:1.12;overflow-wrap:anywhere}
+#list small,.traffic,#forecast,#status{font:12px Inter;color:var(--dim)}
+#list small{display:block}
+.traffic{display:flex;align-items:center;gap:6px}
+.stars{font:14px system-ui;color:var(--gold)}
+#status{margin:0 18px}
+#filtersPanel #categories{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:10px 0 16px;touch-action:auto}
+#categories button{padding:0 3px;font-size:13px}
+#filterClose{font-size:23px;width:44px}
+.rangeRow{display:flex;align-items:center;justify-content:space-between;min-height:44px}
+#filtersPanel #place{display:block;border-top:1px solid var(--line);margin-top:12px;padding-top:15px;white-space:normal}
+#forecast{margin-top:6px}
+.maplibregl-ctrl-bottom-right{bottom:calc(var(--bottom) + 166px)}
+nav{gap:0;background:var(--glass);border-radius:24px;backdrop-filter:blur(20px);box-shadow:0 2px 10px #0002}
+nav .glass{background:none;box-shadow:none;border:0;backdrop-filter:none}
+@media(max-height:500px){#tray{padding-top:10px}#list button{height:76px}#list .aerial{height:60px;width:60px}#list small{display:none}}
+body.full #tray{transform:translateY(calc(100% - 26px + var(--bottom)))}
+#list small{text-transform:none}
+@media(max-width:365px){#list button{width:88vw;gap:8px}#list .aerial{width:66px}#list .traffic{font-size:11px;gap:4px}}

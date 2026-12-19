@@ -1,7 +1,7 @@
-const CACHE='content-guide-20261218-03'
+const CACHE='content-guide-20261218-04'
 const files=['./','index.html','shell.js','bundle.js','manifest.webmanifest','icon.svg','icon180.png','icon192.png','icon512.png',
  'style.css','maplibre-gl.css','inter-latin-500.woff2','inter-tight-latin-700.woff2','geist-mono-latin-500.woff2',
- 'guide/index.html','guide/app.js','guide/places.js','guide/spots.json','guide/style.css',
+ 'guide/index.html','guide/app.js','guide/places.js','guide/crowds.js','guide/spots.json','guide/style.css',
  ...Array.from({length:38},(_,i)=>'guide/assets/'+i+'.webp')]
 const urls=files.map(x=>new URL(x,self.registration.scope).href)
 self.addEventListener('install',e=>e.waitUntil((async()=>{
